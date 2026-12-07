@@ -18,7 +18,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); }
 .wrap { max-width: 960px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-left)) 48px; }
-.eyebrow { font: 600 12px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.eyebrow { font: 600 13px var(--font-mono); color: var(--accent); }
 h1 { font: 700 clamp(28px, 5vw, 40px)/1.05 var(--font-display); margin: 6px 0 8px; }
 p.sub { color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
 h2 { font: 600 20px var(--font-display); margin: 28px 0 10px; }
@@ -33,18 +33,22 @@ a.sim small { font: 500 12px var(--font-mono); color: var(--accent); }
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">CLP Siemens S7-300 · STEP 7 · CPU 312C</div>
   <h1>Simuladores do curso</h1>
-  <p class="sub">Cada simulação mostra o Ladder em modo monitor, o circuito de potência e a máquina funcionando. Use os botões do painel para acionar as entradas.</p>
+  <div class="eyebrow" style="margin-top:6px">Curso: CLP Siemens STEP 7</div>
+  <p class="sub" style="margin-top:12px">Simulações com o Ladder em modo monitor, o circuito de potência e a máquina funcionando. Nos desafios, você monta o seu próprio Ladder e testa.</p>
 
-  <h2>Aula 02</h2>
+  <h2>Partida direta com reversão</h2>
   <div class="list">
-    <a class="sim" href="aula02/partida-reversao.html">
-      <small>Slides 23–24</small>
-      <b>Partida direta com reversão</b>
+    <a class="sim" href="partida-com-reversao/demonstracao.html">
+      <small>Demonstração</small>
+      <b>Veja funcionando</b>
       <span>Selo, intertravamento por contato NF e inversão de fases com K1 e K2.</span>
     </a>
-    <div class="soon">Próximas simulações aparecem aqui.</div>
+    <a class="sim" href="partida-com-reversao/desafio.html">
+      <small>Desafio</small>
+      <b>Monte o seu Ladder</b>
+      <span>Programe a partida com reversão, teste nos botões e verifique os requisitos.</span>
+    </a>
   </div>
 </div>
 </body>
