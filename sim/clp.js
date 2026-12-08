@@ -496,12 +496,45 @@ function pageHTML() {
     </div>
     <div class="strip" aria-label="LEDs da CPU"><h4>ENTRADAS I124.0–I125.1</h4><div class="leds" id="ledsIn"></div><h4>SAÍDAS Q124.0–Q124.5</h4><div class="leds" id="ledsOut"></div><div class="anav" id="anav"></div></div>
   </aside>`;
+  if (solo) return pvHTML(cpu, sub, enun, wiring);
   return `<div class="wrap">
     <header class="top"><div>${solo ? `<a class="back" href="/">← Voltar aos cenários</a>` : `<a class="back" href="../">← Todas as simulações</a>`}<h1>${esc(CASO.titulo)}${demo ? " · demonstração" : ""}</h1><div class="course">Curso: CLP Siemens STEP 7</div><p>${sub}</p></div>${cpu}</header>
     <section class="topgrid">${enun}${wiring}</section>
     <section class="main${solo ? " solo" : ""}">${editor}${plant}</section>
   </div>
   <nav class="mbar" id="mbar" aria-label="Painel de comando"></nav>
+  <div id="toast" role="status" hidden></div>`;
+}
+
+/* Planta Virtual: tudo numa tela, sem rolagem. Enunciado e ligação ficam num quadro à parte. */
+function pvHTML(cpu, sub, enun, wiring) {
+  return `<div class="pv">
+    <header class="pv-top">
+      <a class="pv-back" href="/">← Voltar</a>
+      <div class="pv-title"><h1>${esc(CASO.titulo)}</h1><div class="course">Curso: CLP Siemens STEP 7</div></div>
+      <button class="pv-info" id="pvInfo" type="button">Enunciado e ligação</button>
+      ${cpu}
+    </header>
+    <main class="pv-main">
+      <section class="pv-plant">
+        <svg id="plant" class="plantsvg" role="img" aria-label="${esc(CASO.titulo)}: máquina" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="banner" id="banner" role="status" aria-live="polite"><div><b id="bnT"></b><span id="bnB"></span></div><button id="bnBtn" hidden></button></div>
+      </section>
+      <aside class="pv-side">
+        <h2>Painel</h2>
+        <div class="panel" id="panel"></div>
+        <p class="kb" id="kb"></p>
+        <div id="acoes" class="panel"></div>
+      </aside>
+    </main>
+    <footer class="strip pv-strip" aria-label="LEDs da CPU">
+      <div><h4>ENTRADAS I124.0–I125.1</h4><div class="leds" id="ledsIn"></div></div>
+      <div><h4>SAÍDAS Q124.0–Q124.5</h4><div class="leds" id="ledsOut"></div></div>
+      <div class="anav" id="anav"></div>
+    </footer>
+  </div>
+  <dialog class="pv-dlg" id="pvDlg"><button class="pv-x" id="pvX" type="button" aria-label="Fechar">✕</button><p class="pv-sub">${sub}</p><div class="pv-dlg-grid">${enun}${wiring}</div></dialog>
+  <nav class="mbar" id="mbar" hidden></nav>
   <div id="toast" role="status" hidden></div>`;
 }
 
@@ -1052,6 +1085,12 @@ CLP.iniciar = function (modo) {
   for (const c of CASO.controles) { if (c.tipo === "analogico") STATE.ctl[c.s] = c.ini; if (c.tipo === "chave" && c.ini) STATE.ctl[c.s] = true; }
   STATE.planta = CASO.planta && CASO.planta.estado ? CASO.planta.estado() : {};
   buildPanel(); buildWiring(); buildLeds();
+  if ($("pvInfo")) {
+    const dlg = $("pvDlg");
+    $("pvInfo").addEventListener("click", () => dlg.showModal());
+    $("pvX").addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  }
   let plantUpdate = null;
   if (CASO.planta && CASO.planta.desenha) {
     const ps = $("plant"); const vb = CASO.planta.vb || [760, 400];

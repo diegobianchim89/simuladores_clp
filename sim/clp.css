@@ -256,3 +256,33 @@ table.sym { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-to
 }
 #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
 @media (max-width: 1150px) { #toast { bottom: calc(var(--barh, 120px) + 10px); } }
+
+/* ============ Planta Virtual: uma tela só, sem rolagem ============ */
+body:has(.pv) { overflow: hidden; }
+.pv { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px 12px; }
+.pv-top { display: flex; align-items: center; gap: 16px; }
+.pv-back { font: 600 14px var(--font-body); color: var(--accent); text-decoration: none; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 14px; white-space: nowrap; }
+.pv-back:hover, .pv-back:focus-visible { background: var(--accent); color: #fff; outline: none; }
+.pv-title { flex: 1; min-width: 0; }
+.pv-title h1 { font-size: clamp(22px, 2.6vw, 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-info { font: 600 13px var(--font-body); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.pv-info:hover, .pv-info:focus-visible { border-color: var(--accent); color: var(--accent); }
+.pv-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 22vw, 320px); gap: 12px; min-height: 0; }
+.pv-plant { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; }
+.pv-plant .plantsvg { flex: 1; min-height: 0; height: 100%; margin: 0; }
+.pv-plant .banner { margin-top: 8px; }
+.pv-side { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; overflow-y: auto; min-height: 0; }
+.pv-side h2 { font-size: 18px; margin: 0 0 4px; }
+.pv-side .panel { justify-content: center; gap: 12px 10px; }
+.pv-side .ana { width: 100%; }
+.pv-strip { grid-auto-flow: column; justify-content: start; align-items: start; gap: 28px; padding: 8px 14px; }
+.pv-dlg { width: min(1200px, 94vw); max-height: 90vh; border: 0; border-radius: 16px; padding: 18px; background: var(--bg); color: var(--ink); }
+.pv-dlg::backdrop { background: rgba(10, 14, 18, .55); }
+.pv-dlg-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 14px; }
+.pv-sub { margin: 0 40px 12px 0; color: var(--muted); }
+.pv-x { position: sticky; top: 0; float: right; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 16px; cursor: pointer; }
+@media (max-width: 900px) { .pv-main { grid-template-columns: minmax(0, 1fr); } .pv-dlg-grid { grid-template-columns: minmax(0, 1fr); } body:has(.pv) { overflow: auto; } .pv { height: auto; } }
+.pv-side .ana { grid-template-columns: minmax(0, 1fr) auto; }
+.pv-side .ana input[type=range] { grid-column: 1 / -1; grid-row: 2; }
+.pv-side .ana small { grid-column: 1 / -1; }
+.pv-side #acoes { margin-top: 12px; }
