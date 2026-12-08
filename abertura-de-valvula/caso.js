@@ -32,7 +32,7 @@ CLP.caso({
     { tipo: "botao", s: "DEC", rot: "DEC fecha", end: "I124.1", cor: "vermelho", tecla: "f" },
   ],
   saidas: [],
-  leituras: ["AB_VALV"],
+  leituras: ["AB_VALV", "MAX", "MIN"],
   planta: {
     vb: [600, 320],
     estado: () => ({ pos: 0, fl: 0 }),
