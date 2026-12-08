@@ -1,0 +1,11 @@
+/* Solução de referência: controle escalonado de válvula */
+CLP.solucao({ blocos: [{ nome: "OB1", nets: [
+  CLP.N("Leitura e escalonamento da temperatura", "Converte a leitura da entrada analógica PIW256 para temperatura e armazena em MD20.", 5, [["w", 0, 0, 0], ["box", 0, 1, "SCALE", { IN: "S_TEMP", HI_LIM: "120.0", LO_LIM: "20.0", BIPOLAR: "BIPOLAR", RET_VAL: "E_SCALE", OUT: "TEMPERATURA" }]]),
+  CLP.N("Verificação do limite inferior", "Se a temperatura for menor que 40 °C, aciona M0.0 e mantém a válvula totalmente fechada.", 3, [["w", 0, 0, 0], ["box", 0, 1, "LT_R", { IN1: "TEMPERATURA", IN2: "40.0" }], ["w", 0, 4], ["L", 0, 4, 1], ["box", 1, 5, "MOVE", { IN: "0.0", OUT: "ABERTURA" }], ["coil", 0, "M_ABAIXO40"]]),
+  CLP.N("Verificação do limite superior", "Se a temperatura for maior que 100 °C, aciona M0.1 e mantém a válvula totalmente aberta.", 3, [["w", 0, 0, 0], ["box", 0, 1, "GT_R", { IN1: "TEMPERATURA", IN2: "100.0" }], ["w", 0, 4], ["L", 0, 4, 1], ["box", 1, 5, "MOVE", { IN: "100.0", OUT: "ABERTURA" }], ["coil", 0, "M_ACIMA100"]]),
+  CLP.N("Cálculo proporcional entre temperatura e abertura", "Se a temperatura estiver entre 40 °C e 100 °C, escalona a abertura da válvula proporcionalmente de 0% até 100%. Só executa se as memórias de verificação não estiverem ativas.", 9, [["nc", 0, 0, "M_ABAIXO40"], ["nc", 0, 1, "M_ACIMA100"], ["w", 0, 2], ["L", 0, 2, 6],
+    ["box", 0, 3, "SUB_R", { IN1: "TEMPERATURA", IN2: "40.0", OUT: "INT_SUB" }], ["box", 3, 3, "MUL_R", { IN1: "INT_SUB", IN2: "100.0", OUT: "INT_MULT" }], ["box", 6, 3, "DIV_R", { IN1: "INT_MULT", IN2: "60.0", OUT: "ABERTURA" }]]),
+  CLP.N("Escrita na saída analógica", "Pega o valor da abertura da válvula de MD28 e converte em sinal analógico de saída.", 5, [["w", 0, 0, 0], ["box", 0, 1, "UNSCALE", { IN: "ABERTURA", HI_LIM: "100.0", LO_LIM: "0.0", BIPOLAR: "BIPOLAR", RET_VAL: "E_UNSCALE", OUT: "VALV" }]]),
+  CLP.N("Detecção do primeiro scan", "Armazena o valor do primeiro scan em MW8. OB1_SCAN_1 é igual a 1 no primeiro scan; depois vira 3.", 2, [["w", 0, 0, 0], ["box", 0, 1, "MOVE", { IN: "#OB1_SCAN_1", OUT: "SCAN1" }]]),
+  CLP.N("Inicialização", "No primeiro scan, garante que a memória BIPOLAR (M1.0) seja zerada.", 3, [["w", 0, 0, 0], ["box", 0, 1, "EQ_I", { IN1: "SCAN1", IN2: "1" }], ["w", 0, 4], ["rst", 0, "BIPOLAR"]]),
+] }] });

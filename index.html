@@ -28,6 +28,13 @@ a.sim:hover, a.sim:focus-visible { border-color: var(--accent); outline: none; }
 a.sim b { font: 600 18px var(--font-display); }
 a.sim span { color: var(--muted); font-size: 13.5px; }
 a.sim small { font: 500 12px var(--font-mono); color: var(--accent); }
+.case { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.case b { font: 600 18px var(--font-display); }
+.case span { color: var(--muted); font-size: 13.5px; }
+.go { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+.go a { flex: 1; text-align: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--accent); color: var(--accent); font: 600 14px var(--font-body); text-decoration: none; min-height: 40px; display: grid; place-items: center; }
+.go a:first-child { background: var(--accent); color: #fff; }
+.go a:hover, .go a:focus-visible { filter: brightness(1.1); outline: 2px solid var(--accent); outline-offset: 2px; }
 .soon { padding: 16px 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13.5px; }
 </style>
 </head>
@@ -35,20 +42,102 @@ a.sim small { font: 500 12px var(--font-mono); color: var(--accent); }
 <div class="wrap">
   <h1>Simuladores do curso</h1>
   <div class="eyebrow" style="margin-top:6px">Curso: CLP Siemens STEP 7</div>
-  <p class="sub" style="margin-top:12px">Simulações com o Ladder em modo monitor, o circuito de potência e a máquina funcionando. Nos desafios, você monta o seu próprio Ladder e testa.</p>
+  <p class="sub" style="margin-top:12px">Cada caso tem um desafio, em que você monta o seu Ladder e testa, e uma demonstração com o Ladder de referência em modo monitor e a máquina funcionando.</p>
 
-  <h2>Partida direta com reversão</h2>
+  <h2>Partidas de motores</h2>
   <div class="list">
-    <a class="sim" href="partida-com-reversao/demonstracao.html">
-      <small>Demonstração</small>
-      <b>Veja funcionando</b>
-      <span>Selo, intertravamento por contato NF e inversão de fases com K1 e K2.</span>
-    </a>
-    <a class="sim" href="partida-com-reversao/desafio.html">
-      <small>Desafio</small>
-      <b>Monte o seu Ladder</b>
-      <span>Programe a partida com reversão, teste nos botões e verifique os requisitos.</span>
-    </a>
+    <div class="case">
+      <b>Partida direta de motor trifásico</b>
+      <span>O CLP substitui o diagrama de comando de uma partida direta.</span>
+      <div class="go"><a href="partida-direta/desafio.html">Desafio</a><a href="partida-direta/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Partida direta com reversão</b>
+      <span>Um motor trifásico precisa girar nos dois sentidos, comandado por três botões.</span>
+      <div class="go"><a href="partida-com-reversao/desafio.html">Desafio</a><a href="partida-com-reversao/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Partida estrela-triângulo</b>
+      <span>Partida com tensão reduzida: o motor parte em estrela e, depois de um tempo, passa para triângulo.</span>
+      <div class="go"><a href="estrela-triangulo/desafio.html">Desafio</a><a href="estrela-triangulo/demonstracao.html">Demonstração</a></div>
+    </div>
+  </div>
+  <h2>Set, reset e temporizadores</h2>
+  <div class="list">
+    <div class="case">
+      <b>Ponte H</b>
+      <span>Uma ponte H aciona um motor CC nos dois sentidos com só dois sinais do CLP.</span>
+      <div class="go"><a href="ponte-h/desafio.html">Desafio</a><a href="ponte-h/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Teste de resistência em móveis</b>
+      <span>Uma fábrica de móveis testa a resistência das poltronas com um cilindro pneumático.</span>
+      <div class="go"><a href="teste-de-resistencia/desafio.html">Desafio</a><a href="teste-de-resistencia/demonstracao.html">Demonstração</a></div>
+    </div>
+  </div>
+  <h2>Funções (FC)</h2>
+  <div class="list">
+    <div class="case">
+      <b>Sistema de exaustão</b>
+      <span>Dois exaustores parciais ficam na fonte do fumo de solda e um terceiro limpa a linha.</span>
+      <div class="go"><a href="sistema-de-exaustao/desafio.html">Desafio</a><a href="sistema-de-exaustao/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Sistema de recalque</b>
+      <span>Um tanque abastece uma caixa, que por sua vez alimenta um sistema de refrigeração de injetoras plásticas.</span>
+      <div class="go"><a href="sistema-de-recalque/desafio.html">Desafio</a><a href="sistema-de-recalque/demonstracao.html">Demonstração</a></div>
+    </div>
+  </div>
+  <h2>Contadores</h2>
+  <div class="list">
+    <div class="case">
+      <b>Controle de vagas</b>
+      <span>Um estacionamento para 20 veículos informa se há vagas ou se está lotado.</span>
+      <div class="go"><a href="controle-de-vagas/desafio.html">Desafio</a><a href="controle-de-vagas/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Gravação de peças</b>
+      <span>Uma esteira transportadora desloca peças para receber uma gravação feita por um cilindro.</span>
+      <div class="go"><a href="gravacao-de-pecas/desafio.html">Desafio</a><a href="gravacao-de-pecas/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Buffer entre linhas</b>
+      <span>Entre a máquina A (produção) e a máquina B (consumo) existe uma esteira de acúmulo com capacidade para 10 peças.</span>
+      <div class="go"><a href="buffer-entre-linhas/desafio.html">Desafio</a><a href="buffer-entre-linhas/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Linha de envase</b>
+      <span>Uma esteira leva garrafas até uma encaixotadora. Cada caixa comporta 12 garrafas e o lote é de 8 caixas.</span>
+      <div class="go"><a href="linha-de-envase/desafio.html">Desafio</a><a href="linha-de-envase/demonstracao.html">Demonstração</a></div>
+    </div>
+  </div>
+  <h2>Sinais analógicos</h2>
+  <div class="list">
+    <div class="case">
+      <b>Controle de forno industrial</b>
+      <span>Uma indústria de massas e pães mede a temperatura do forno com um sensor de 4 a 20 mA, calibrado de 20 °C a 300 °C.</span>
+      <div class="go"><a href="forno-industrial/desafio.html">Desafio</a><a href="forno-industrial/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Controle de bomba</b>
+      <span>A bomba de sucção de uma estação elevatória é acionada por um inversor de frequência, de 250 rpm a 2500 rpm, comandado por uma saída analógica de 0 a 10 V.</span>
+      <div class="go"><a href="controle-de-bomba/desafio.html">Desafio</a><a href="controle-de-bomba/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Ventilação industrial</b>
+      <span>Controle de ventilação industrial por temperatura, com um inversor de frequência em modo multispeed.</span>
+      <div class="go"><a href="ventilacao-industrial/desafio.html">Desafio</a><a href="ventilacao-industrial/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Abertura de válvula</b>
+      <span>Controle de posicionamento de uma válvula proporcional, de 0 a 100%, usando apenas dois botões.</span>
+      <div class="go"><a href="abertura-de-valvula/desafio.html">Desafio</a><a href="abertura-de-valvula/demonstracao.html">Demonstração</a></div>
+    </div>
+    <div class="case">
+      <b>Controle escalonado de válvula</b>
+      <span>Controle proporcional do resfriamento do óleo de um sistema hidráulico.</span>
+      <div class="go"><a href="controle-escalonado-de-valvula/desafio.html">Desafio</a><a href="controle-escalonado-de-valvula/demonstracao.html">Demonstração</a></div>
+    </div>
   </div>
 </div>
 </body>
