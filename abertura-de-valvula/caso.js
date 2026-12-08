@@ -35,8 +35,8 @@ CLP.caso({
   leituras: ["AB_VALV", "MAX", "MIN"],
   planta: {
     vb: [600, 320],
-    estado: () => ({ pos: 0, fl: 0 }),
-    passo(st, io, dt) { st.pos = D.approach(st.pos, pctDe(io), dt, 250); st.fl += dt / 1000; },
+    estado: () => ({ pos: 0, fl: 0, off: 0 }),
+    passo(st, io, dt) { st.pos = D.approach(st.pos, pctDe(io), dt, 250); st.fl += dt / 1000; st.off += st.pos * 1.2 * dt / 1000; },
     desenha(P) {
       S(P, "path", { d: "M20 200H230M370 200H580", "stroke-width": 40, style: "stroke:var(--steel);fill:none" });
       const flow = S(P, "path", { d: "M20 200H580", "stroke-width": 26, "stroke-dasharray": "18 14", style: "stroke:var(--water);fill:none" });
@@ -51,7 +51,7 @@ CLP.caso({
       const lmx = D.lamp(P, 60, 60, 12, "MAX", "#f05252"), lmn = D.lamp(P, 130, 60, 12, "MIN", "#ffd54a");
       return (st, io) => {
         flow.style.opacity = st.pos / 100; flow.setAttribute("stroke-width", 4 + st.pos * 0.22);
-        flow.setAttribute("stroke-dashoffset", -(st.fl * st.pos * 1.2) % 32);
+        flow.setAttribute("stroke-dashoffset", -(st.off % 32));
         bar.setAttribute("width", Math.max(0, st.pos / 100 * 176));
         big.textContent = `${st.pos.toFixed(0)} %`;
         sub.textContent = io.modo === "plc" ? `AB_VALV (MD20) = ${io.real("AB_VALV").toFixed(1)}` : `AB_VALV = ${io.real("AB_VALV").toFixed(1)} · PQW256 = ${io.num("SAIDA")}`;

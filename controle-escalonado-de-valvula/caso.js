@@ -34,12 +34,12 @@ CLP.caso({
   leituras: ["TEMPERATURA", "ABERTURA"],
   planta: {
     vb: [600, 320],
-    estado: () => ({ pos: 0, fl: 0 }),
-    passo(st, io, dt) { st.pos = D.approach(st.pos, pctDe(io), dt, 250); st.fl += dt / 1000; },
+    estado: () => ({ pos: 0, fl: 0, off: 0 }),
+    passo(st, io, dt) { st.pos = D.approach(st.pos, pctDe(io), dt, 250); st.fl += dt / 1000; st.off += (20 + st.pos * 1.4) * dt / 1000; },
     desenha(P) {
       // Tanque de óleo com serpentina: a água fria entra pela válvula, passa na serpentina e sai aquecida
-      const coil = "M250 112H420V142H280V172H420V202H280V232H420V250H470";
-      const pipeIn = "M10 112H250", pipeOut = "M470 250H590";
+      const coil = "M250 112H420V142H280V172H420V202H280V232H420V250H440";
+      const pipeIn = "M10 112H250", pipeOut = "M440 250H590";
       S(P, "path", { d: pipeIn, fill: "none", "stroke-width": 22, style: "stroke:var(--steel)" });
       S(P, "path", { d: pipeOut, fill: "none", "stroke-width": 22, style: "stroke:var(--steel)" });
       S(P, "rect", { x: 240, y: 70, width: 200, height: 220, rx: 14, style: "fill:var(--card);stroke:var(--steel-d)", "stroke-width": 3 });
@@ -69,7 +69,7 @@ CLP.caso({
         // Óleo frio = âmbar; óleo quente = laranja avermelhado
         oil.style.fill = `rgb(${Math.round(214 + 20 * k)},${Math.round(160 - 90 * k)},${Math.round(60 - 30 * k)})`;
         bar.setAttribute("y", yT(T)); bar.setAttribute("height", 225 - yT(T) + 4);
-        const op = st.pos / 100, off = -(st.fl * (20 + st.pos * 1.4));
+        const op = st.pos / 100, off = -st.off;
         [fIn, fCoil, fOut].forEach(f => { f.style.opacity = op > 0.01 ? 0.35 + 0.65 * op : 0; f.setAttribute("stroke-dashoffset", off); });
         big.textContent = `${st.pos.toFixed(0)} % aberta`;
         sub.textContent = `ABERTURA (MD28) = ${io.real("ABERTURA").toFixed(1)}`;

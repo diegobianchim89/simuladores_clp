@@ -286,3 +286,5 @@ body:has(.pv) { overflow: hidden; }
 .pv-side .ana input[type=range] { grid-column: 1 / -1; grid-row: 2; }
 .pv-side .ana small { grid-column: 1 / -1; }
 .pv-side #acoes { margin-top: 12px; }
+/* Mensagem com altura fixa: a máquina não muda de tamanho quando o texto muda */
+.pv-plant .banner { flex: none; min-height: 66px; align-content: center; }

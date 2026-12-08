@@ -30,65 +30,81 @@ CLP.caso({
   ],
   saidas: [{ s: "MAQ_A", disp: "contator", tag: "A", rot: "Máquina A" }, { s: "MAQ_B", disp: "contator", tag: "B", rot: "Máquina B" }, { s: "BUFFER_CHEIO", disp: "lampada", rot: "Buffer cheio" }, { s: "BUFFER_VAZIO", disp: "lampada", rot: "Buffer vazio" }],
   leituras: ["N_PECA"],
+  nota: "Na simulação, os botões “Máquina A envia peça” e “Máquina B retira peça” fazem as peças passarem pelos sensores. Com a máquina parada pelo CLP, o botão não funciona. Na bancada, S_ENTRADA e S_SAIDA são chaves da maleta.",
   planta: {
     vb: [600, 300],
-    estado: () => ({ pecas: [], ta: 0, tb: 0, semMP: false, bRapida: false, jam: false, eIn: 0, eOut: 0, add: 0, rem: 0, aviso: "", tAviso: 0 }),
+    estado: () => ({ pecas: 0, eIn: 0, eOut: 0, add: 0, rem: 0, aviso: "", tAviso: 0, jam: false, fa: 0, fb: 0, pi: false, po: false }),
     passo(st, io, dt) {
       const s = dt / 1000;
-      if (io.modo === "plc") return;
-      st.ta += s; st.tb += s;
-      const A = io.bit("MAQ_A") && !st.semMP, B = io.bit("MAQ_B");
-      if (A && st.ta > 1.0) { st.ta = 0; if (st.pecas.length < 13) { st.pecas.push(0); st.eIn = 0.3; } else st.jam = true; }
-      if (B && st.pecas.length && st.tb > (st.bRapida ? 0.6 : 1.6)) { st.tb = 0; st.pecas.shift(); st.eOut = 0.3; }
-      if (!B) st.tb = Math.min(st.tb, 1.6);
+      st.fa = Math.max(0, st.fa - s); st.fb = Math.max(0, st.fb - s); st.tAviso = Math.max(0, st.tAviso - s);
+      if (io.modo === "plc") {
+        // Na bancada as peças seguem as chaves da maleta
+        const i = io.bit("S_ENTRADA"), o = io.bit("S_SAIDA");
+        if (i && !st.pi) { st.pecas = Math.min(12, st.pecas + 1); st.fa = 0.4; }
+        if (o && !st.po) { st.pecas = Math.max(0, st.pecas - 1); st.fb = 0.4; }
+        st.pi = i; st.po = o; return;
+      }
       st.eIn = Math.max(0, st.eIn - s); st.eOut = Math.max(0, st.eOut - s);
-      // Peças colocadas ou retiradas à mão: passam pelos mesmos sensores, uma de cada vez
-      if (st.add && st.eIn === 0) { st.add--; if (st.pecas.length < 10) { st.pecas.push(0); st.eIn = 0.3; } else { st.add = 0; st.aviso = "Buffer cheio: não cabe mais peça"; st.tAviso = 2.5; } }
-      if (st.rem && st.eOut === 0) { st.rem--; if (st.pecas.length > 0) { st.pecas.shift(); st.eOut = 0.3; } else { st.rem = 0; st.aviso = "Buffer vazio: não há peça para retirar"; st.tAviso = 2.5; } }
-      st.tAviso = Math.max(0, st.tAviso - s);
-      io.set("S_ENTRADA", st.eIn > 0); io.set("S_SAIDA", st.eOut > 0);
+      const livre = st.eIn === 0 && st.eOut === 0;
+      // A máquina A só envia peça se o CLP deixar (MAQ_A); a B só retira se MAQ_B estiver ligada
+      if (st.add && livre) {
+        st.add--;
+        if (!io.bit("MAQ_A")) { st.add = 0; st.aviso = "Máquina A parada pelo CLP"; st.tAviso = 2.5; }
+        else if (st.pecas >= 12) { st.add = 0; st.jam = true; }
+        else { st.pecas++; st.eIn = 0.3; st.fa = 0.4; }
+      } else if (st.rem && livre) {
+        st.rem--;
+        if (!io.bit("MAQ_B")) { st.rem = 0; st.aviso = "Máquina B parada pelo CLP"; st.tAviso = 2.5; }
+        else if (st.pecas <= 0) { st.rem = 0; st.aviso = "A máquina B tentou retirar sem peça na esteira"; st.tAviso = 2.5; }
+        else { st.pecas--; st.eOut = 0.3; st.fb = 0.4; }
+      }
+      io.set("S_ENTRADA", st.eIn > 0.05); io.set("S_SAIDA", st.eOut > 0.05);
     },
     acoes: [
-      { rot: "Adicionar peça", fn: st => { st.add++; } },
-      { rot: "Remover peça", fn: st => { st.rem++; } },
-      { rot: "Faltar matéria-prima em A", fn: st => { st.semMP = !st.semMP; } },
-      { rot: "Máquina B rápida / lenta", fn: st => { st.bRapida = !st.bRapida; } },
+      { rot: "Máquina A envia peça", fn: st => { st.add++; } },
+      { rot: "Máquina B retira peça", fn: st => { st.rem++; } },
     ],
     desenha(P) {
-      const box = (x, n) => { S(P, "rect", { x, y: 120, width: 90, height: 90, rx: 8, style: "fill:var(--metal-b)" }); S(P, "text", { x: x + 45, y: 172, "text-anchor": "middle", class: "pl", style: "fill:#fff" }, n); return S(P, "circle", { cx: x + 78, cy: 132, r: 6 }); };
-      const la = box(10, "Máq. A"), lb = box(500, "Máq. B");
+      const box = (x, n) => { const r = S(P, "rect", { x, y: 120, width: 90, height: 90, rx: 8, style: "fill:var(--metal-b)" }); S(P, "text", { x: x + 45, y: 172, "text-anchor": "middle", class: "pl", style: "fill:#fff" }, n); return [S(P, "circle", { cx: x + 78, cy: 132, r: 6 }), r]; };
+      const [la, ra] = box(10, "Máq. A"), [lb, rb] = box(500, "Máq. B");
       S(P, "rect", { x: 100, y: 190, width: 400, height: 22, rx: 11, style: "fill:var(--rotor)" });
       const se = D.sensorTag(P, 120, 246, "S_ENTRADA"), ss = D.sensorTag(P, 470, 246, "S_SAIDA", true);
       const g = S(P, "g");
       const lc = D.lamp(P, 230, 50, 15, "CHEIO", "#f05252"), lv = D.lamp(P, 370, 50, 15, "VAZIO", "#ffd54a");
       const n = S(P, "text", { x: 300, y: 290, "text-anchor": "middle", class: "pl" });
-      const msg = S(P, "text", { x: 10, y: 110, class: "pm" }), msg2 = S(P, "text", { x: 590, y: 110, "text-anchor": "end", class: "pm" });
+      const ta = S(P, "text", { x: 55, y: 106, "text-anchor": "middle", class: "pm" }), tb = S(P, "text", { x: 545, y: 106, "text-anchor": "middle", class: "pm" });
       return (st, io) => {
         g.innerHTML = "";
-        st.pecas.forEach((_, i) => S(g, "rect", { x: 470 - i * 30 - 24, y: 164, width: 24, height: 26, rx: 4, style: `fill:${i >= 10 ? "#f05252" : "#c2703f"}` }));
+        for (let i = 0; i < st.pecas; i++) S(g, "rect", { x: 470 - i * 30 - 24, y: 164, width: 24, height: 26, rx: 4, style: `fill:${i >= 10 ? "#f05252" : "#c2703f"}` });
         la.style.fill = io.bit("MAQ_A") ? "#7dff9e" : "var(--led-off)"; lb.style.fill = io.bit("MAQ_B") ? "#7dff9e" : "var(--led-off)";
+        ra.style.fill = st.fa > 0 ? "#4b6a88" : "var(--metal-b)"; rb.style.fill = st.fb > 0 ? "#4b6a88" : "var(--metal-b)";
+        ta.textContent = io.bit("MAQ_A") ? "liberada" : "parada"; tb.textContent = io.bit("MAQ_B") ? "liberada" : "parada";
         se.set(io.bit("S_ENTRADA")); ss.set(io.bit("S_SAIDA")); lc.set(io.bit("BUFFER_CHEIO")); lv.set(io.bit("BUFFER_VAZIO"));
-        n.textContent = `N_PECA = ${io.num("N_PECA")}` + (io.modo === "plc" ? "" : ` · na esteira: ${st.pecas.length}`);
-        msg.textContent = st.semMP ? "A sem matéria-prima" : ""; msg2.textContent = st.bRapida ? "B rápida" : "B lenta";
+        n.textContent = `N_PECA = ${io.num("N_PECA")} · na esteira: ${st.pecas}`;
       };
     },
     mensagem(st, io) {
-      if (st.jam || st.pecas.length > 10) return { cls: "bad", t: "Esteira travada", b: "A máquina A continuou mandando peças com o buffer cheio.", botao: "Limpar a esteira" };
-      if (st.tAviso > 0) return { cls: "warn", t: st.aviso, b: "O buffer vai de 0 a 10 peças." };
+      if (st.jam || st.pecas > 10) return { cls: "bad", t: "Esteira travada", b: "A máquina A continuou liberada com o buffer cheio. MAQ_A deveria desligar em 10 peças.", botao: "Limpar a esteira" };
+      if (st.tAviso > 0) return { cls: "warn", t: st.aviso, b: io.bit("BUFFER_CHEIO") ? "Buffer cheio: a máquina A só volta quando a B retirar peças." : io.bit("BUFFER_VAZIO") ? "Buffer vazio: a máquina B só volta quando a A enviar peças." : "O buffer vai de 0 a 10 peças." };
       if (io.bit("BUFFER_CHEIO")) return { cls: "info", t: "Buffer cheio", b: "A máquina A está parada até a B retirar peças." };
       if (io.bit("BUFFER_VAZIO")) return { cls: "warn", t: "Buffer vazio", b: "A máquina B está parada esperando peças." };
-      return { cls: "good", t: "Linhas trabalhando", b: "Use os botões acima para mudar o ritmo das máquinas." };
+      return { cls: "good", t: "Linhas trabalhando", b: "Envie e retire peças com os botões acima." };
     },
-    botao(st) { st.pecas = []; st.jam = false; },
+    botao(st) { st.pecas = 0; st.jam = false; },
   },
-  testes: [
-    { nome: "Início: B parada e luz de vazio acesa", dica: "Com 0 peças, MAQ_B deveria estar desligada, BUFFER_VAZIO acesa e MAQ_A ligada.", fn: t => { t.espera(200); return t.q("BUFFER_VAZIO") && t.q("MAQ_A") && !t.q("MAQ_B"); } },
-    { nome: "As peças que entram são contadas", dica: "Cada pulso em S_ENTRADA deveria somar 1 em N_PECA (MW20).", fn: t => { t.planta.bRapida = false; t.espera(3600); return t.n("N_PECA") === t.planta.pecas.length && t.n("N_PECA") > 0; } },
-    { nome: "Com peças no buffer, a máquina B trabalha", dica: "Com N_PECA acima de 0, MAQ_B deveria ligar.", fn: t => { t.espera(2500); return t.q("MAQ_B") && !t.q("BUFFER_VAZIO"); } },
-    { nome: "Com 10 peças, a máquina A para", dica: "Ao chegar em 10 peças, MAQ_A deveria desligar e BUFFER_CHEIO acender.", fn: t => { t.espera(30000); return t.n("N_PECA") === 10 && !t.q("MAQ_A") && t.q("BUFFER_CHEIO"); } },
-    { nome: "A contagem acompanha as saídas", dica: "Cada pulso em S_SAIDA deveria subtrair 1 de N_PECA.", fn: t => { t.espera(8000); t.planta.semMP = true; t.planta.bRapida = true; t.espera(2000); return t.n("N_PECA") === t.planta.pecas.length; } },
-    { nome: "Com 0 peças, a máquina B para", dica: "Quando o buffer esvazia, MAQ_B deveria desligar e BUFFER_VAZIO acender.", fn: t => { t.espera(8000); t.planta.semMP = true; t.planta.bRapida = true; t.espera(12000); return t.n("N_PECA") === 0 && !t.q("MAQ_B") && t.q("BUFFER_VAZIO"); } },
-    { nome: "RESET zera a contagem", dica: "RESET deveria zerar N_PECA.", fn: t => { t.espera(5000); const a = t.n("N_PECA") > 0; t.planta.semMP = true; t.aperta("RESET"); t.espera(300); return a && t.n("N_PECA") === 0; } },
-  ],
+  testes: (() => {
+    const envia = (t, k) => { t.planta.add += k; t.espera(k * 450 + 300); };
+    const retira = (t, k) => { t.planta.rem += k; t.espera(k * 450 + 300); };
+    return [
+      { nome: "Início: B parada e luz de vazio acesa", dica: "Com 0 peças, MAQ_B deveria estar desligada, BUFFER_VAZIO acesa e MAQ_A ligada.", fn: t => { t.espera(200); return t.q("BUFFER_VAZIO") && t.q("MAQ_A") && !t.q("MAQ_B"); } },
+      { nome: "As peças que entram são contadas", dica: "Cada pulso em S_ENTRADA deveria somar 1 em N_PECA (MW20).", fn: t => { t.espera(100); envia(t, 3); return t.n("N_PECA") === 3 && t.planta.pecas === 3; } },
+      { nome: "Com peças no buffer, a máquina B trabalha", dica: "Com N_PECA acima de 0, MAQ_B deveria ligar e BUFFER_VAZIO apagar.", fn: t => { t.espera(100); envia(t, 1); return t.q("MAQ_B") && !t.q("BUFFER_VAZIO"); } },
+      { nome: "Com 10 peças, a máquina A para", dica: "Ao chegar em 10 peças, MAQ_A deveria desligar e BUFFER_CHEIO acender.", fn: t => { t.espera(100); envia(t, 10); return t.n("N_PECA") === 10 && !t.q("MAQ_A") && t.q("BUFFER_CHEIO"); } },
+      { nome: "Buffer cheio: a 11ª peça não entra", dica: "Com MAQ_A desligada em 10 peças, a máquina A não consegue enviar outra peça.", fn: t => { t.espera(100); envia(t, 11); return t.planta.pecas === 10 && t.n("N_PECA") === 10 && !t.planta.jam; } },
+      { nome: "A contagem acompanha as saídas", dica: "Cada pulso em S_SAIDA deveria subtrair 1 de N_PECA.", fn: t => { t.espera(100); envia(t, 5); retira(t, 2); return t.n("N_PECA") === 3 && t.planta.pecas === 3; } },
+      { nome: "Com 0 peças, a máquina B para", dica: "Quando o buffer esvazia, MAQ_B deveria desligar e BUFFER_VAZIO acender; a máquina B não retira mais nada.", fn: t => { t.espera(100); envia(t, 2); retira(t, 3); return t.n("N_PECA") === 0 && t.planta.pecas === 0 && !t.q("MAQ_B") && t.q("BUFFER_VAZIO"); } },
+      { nome: "RESET zera a contagem", dica: "RESET deveria zerar N_PECA.", fn: t => { t.espera(100); envia(t, 4); const a = t.n("N_PECA") === 4; t.aperta("RESET"); t.espera(300); return a && t.n("N_PECA") === 0; } },
+    ];
+  })(),
 });
 })();

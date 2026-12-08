@@ -109,7 +109,7 @@ CLP.caso({
     },
     mensagem(st, io) {
       const c = io.num("C_VEICULO");
-      if (st.carros !== c) return { cls: "warn", t: "Contagem diferente do pátio", b: `O CLP conta ${c}, mas há ${st.carros} veículo(s) no pátio. Confira a contagem pelas bordas dos sensores.` };
+      if (st.carros !== c && !st.anim) return { cls: "warn", t: "Contagem diferente do pátio", b: `O CLP conta ${c}, mas há ${st.carros} veículo(s) no pátio. Confira a contagem pelas bordas dos sensores.` };
       if (st.barrado > 0 || (st.anim && st.anim.tipo === "recusa")) return { cls: "warn", t: "Carro barrado na entrada", b: "O estacionamento está lotado: a cancela não abre." };
       if (io.bit("LOTADO")) return { cls: "info", t: "Estacionamento lotado", b: "20 veículos. A cancela não abre para novos carros." };
       return { cls: "good", t: "Há vagas", b: "Use os botões acima para simular a entrada e a saída de carros." };
