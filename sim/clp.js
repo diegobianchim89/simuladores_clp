@@ -459,20 +459,22 @@ function toast(msg) { const t = toastEl(); if (!t) return; t.textContent = msg; 
 
 /* ---------- Esqueleto da página ---------- */
 function pageHTML() {
-  const demo = MODO === "demo", plc = MODO === "plc";
+  const demo = MODO === "demo", plc = MODO === "plc", sim = MODO === "sim", solo = plc || sim;
   const sub = demo ? "Programa de referência executando em modo monitor. Acione o painel e acompanhe o Ladder e a máquina."
     : plc ? "A máquina responde ao programa carregado na CPU real. Os botões e chaves são os da maleta."
+    : sim ? "Demonstração: a máquina funciona sozinha, sem CPU conectada. Acione o painel e veja o que deve acontecer."
     : "Monte o programa em Ladder, coloque a CPU em RUN e teste no painel. Quando achar que está pronto, use “Testar programa”.";
   const cpu = MODO === "desafio"
     ? `<div class="cpu" aria-label="Modo da CPU"><span class="lbl">CPU 312C</span><div class="mode" role="group"><button class="stop" data-mode="stop" aria-pressed="true"><i></i>STOP</button><button class="run" data-mode="run" aria-pressed="false"><i></i>RUN</button></div></div>`
     : demo ? `<div class="cpu"><span class="lbl">CPU 312C</span><span class="stat on"><i></i>RUN</span></div>`
+    : sim ? `<div class="cpu"><span class="lbl">Demonstração</span><span class="stat on"><i></i>Simulação</span></div>`
     : `<div class="cpu"><span class="lbl">CPU 312C · MPI</span><span class="stat" id="plcStat"><i></i><span id="plcTxt">Aguardando a Planta Virtual S7</span></span></div>`;
   const sym = CASO.simbolos.map(s => `<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2] || "BOOL")}</td><td>${esc(s[3] || "")}</td></tr>`).join("");
   const enun = `<div class="card prob"><h2>O problema</h2><p class="hint">${esc(CASO.resumo || "")}</p><ul>${CASO.enunciado.map(x => `<li>${x}</li>`).join("")}</ul>
     ${CASO.nota ? `<p class="note">${CASO.nota}</p>` : ""}
     <h3>Tabela de símbolos</h3><div class="tblwrap"><table class="sym"><thead><tr><th>Símbolo</th><th>Endereço</th><th>Tipo</th><th>Comentário</th></tr></thead><tbody>${sym}</tbody></table></div></div>`;
   const wiring = `<div class="card"><h2>Esquema de ligação no CLP</h2><p class="hint">Os fios acendem quando há sinal.</p><div class="wire-fig"><svg id="wiring" role="img" aria-label="Ligação dos dispositivos nas entradas e saídas da CPU 312C"></svg></div></div>`;
-  const editor = MODO === "plc" ? "" : `<div class="stack" style="display:grid;gap:16px;min-width:0">
+  const editor = solo ? "" : `<div class="stack" style="display:grid;gap:16px;min-width:0">
     <div class="card ${demo ? "ro" : "editing"}" id="editor">
       <div class="ed-head"><h2>${demo ? "Programa de referência" : "Seu programa em Ladder"}</h2><span class="hint">Verde: fluxo de sinal · azul tracejado: sem fluxo</span></div>
       <div class="tabs" id="tabs" role="tablist"></div>
@@ -495,9 +497,9 @@ function pageHTML() {
     <div class="strip" aria-label="LEDs da CPU"><h4>ENTRADAS I124.0–I125.1</h4><div class="leds" id="ledsIn"></div><h4>SAÍDAS Q124.0–Q124.5</h4><div class="leds" id="ledsOut"></div><div class="anav" id="anav"></div></div>
   </aside>`;
   return `<div class="wrap">
-    <header class="top"><div>${plc ? "" : `<a class="back" href="../">← Todas as simulações</a>`}<h1>${esc(CASO.titulo)}${demo ? " · demonstração" : ""}</h1><div class="course">Curso: CLP Siemens STEP 7</div><p>${sub}</p></div>${cpu}</header>
+    <header class="top"><div>${solo ? `<a class="back" href="/">← Voltar aos cenários</a>` : `<a class="back" href="../">← Todas as simulações</a>`}<h1>${esc(CASO.titulo)}${demo ? " · demonstração" : ""}</h1><div class="course">Curso: CLP Siemens STEP 7</div><p>${sub}</p></div>${cpu}</header>
     <section class="topgrid">${enun}${wiring}</section>
-    <section class="main${plc ? " solo" : ""}">${editor}${plant}</section>
+    <section class="main${solo ? " solo" : ""}">${editor}${plant}</section>
   </div>
   <nav class="mbar" id="mbar" aria-label="Painel de comando"></nav>
   <div id="toast" role="status" hidden></div>`;
@@ -1042,9 +1044,9 @@ CLP._prep = () => { initSyms(); return { caso: CASO, sol: SOL }; };
 CLP.iniciar = function (modo) {
   MODO = modo;
   initSyms();
-  document.title = CASO.titulo + (modo === "demo" ? " · demonstração" : modo === "plc" ? " · Planta Virtual" : "");
+  document.title = CASO.titulo + (modo === "demo" ? " · demonstração" : modo === "plc" || modo === "sim" ? " · Planta Virtual" : "");
   document.body.innerHTML = pageHTML();
-  if (modo === "demo") { prog = JSON.parse(JSON.stringify(SOL)); STATE.running = true; }
+  if (modo === "demo" || modo === "sim") { prog = JSON.parse(JSON.stringify(SOL)); STATE.running = true; }
   else if (modo === "desafio") prog = load();
   else prog = { blocos: [{ nome: "OB1", nets: [] }] };
   for (const c of CASO.controles) { if (c.tipo === "analogico") STATE.ctl[c.s] = c.ini; if (c.tipo === "chave" && c.ini) STATE.ctl[c.s] = true; }
@@ -1056,7 +1058,8 @@ CLP.iniciar = function (modo) {
     ps.setAttribute("viewBox", `0 0 ${vb[0]} ${vb[1]}`);
     plantUpdate = CASO.planta.desenha(ps, CLP.D);
   }
-  if (modo !== "plc") {
+  if (modo === "sim") { /* sem editor: o programa de referência roda escondido */ }
+  else if (modo !== "plc") {
     buildPalette(); renderEditor();
     if (modo === "demo") $("editor").classList.add("is-run");
     document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode === "run")));
@@ -1089,7 +1092,7 @@ CLP.iniciar = function (modo) {
       if (CASO.planta && CASO.planta.passo) CASO.planta.passo(STATE.planta, io, dt);
       if (STATE.running) execute(prog, STATE.mem, dt, STATE.mon);
     } else if (CASO.planta && CASO.planta.passo) CASO.planta.passo(STATE.planta, io, dt);
-    if (modo !== "plc") { updateMonitor(); updateVars(); }
+    if (modo === "demo" || modo === "desafio") { updateMonitor(); updateVars(); }
     renderPanel(io);
     for (const f of wireBinds) f();
     if (plantUpdate) plantUpdate(STATE.planta, io);
