@@ -37,26 +37,43 @@ CLP.caso({
     estado: () => ({ pos: 0, fl: 0 }),
     passo(st, io, dt) { st.pos = D.approach(st.pos, pctDe(io), dt, 250); st.fl += dt / 1000; },
     desenha(P) {
-      const tq = D.tank(P, 30, 70, 150, 180, "Óleo hidráulico");
-      tq.set(0.7);
-      S(P, "rect", { x: 200, y: 70, width: 22, height: 180, rx: 11, style: "fill:var(--card);stroke:var(--steel-d)", "stroke-width": 2 });
-      const bar = S(P, "rect", { x: 205, width: 12, rx: 6, style: "fill:#e5484d" });
-      const yT = T => 245 - (T - 20) / 100 * 170;
-      for (const T of [20, 40, 100, 120]) { S(P, "path", { d: `M222 ${yT(T)}h8`, "stroke-width": 2, style: "stroke:var(--ink)" }); S(P, "text", { x: 234, y: yT(T) + 5, class: "pt" }, `${T}`); }
-      S(P, "path", { d: "M270 200H560", "stroke-width": 30, style: "stroke:var(--steel);fill:none" });
-      const flow = S(P, "path", { d: "M270 200H560", "stroke-width": 18, "stroke-dasharray": "16 12", style: "stroke:#4aa3e0;fill:none" });
-      S(P, "path", { d: "M360 170L440 230V170L360 230Z", style: "fill:var(--metal-b)" });
-      S(P, "rect", { x: 394, y: 120, width: 12, height: 80, style: "fill:var(--steel-d)" });
-      S(P, "rect", { x: 360, y: 96, width: 80, height: 34, rx: 6, style: "fill:var(--metal-a)" });
-      S(P, "text", { x: 415, y: 268, "text-anchor": "middle", class: "pm" }, "Água de resfriamento");
-      const big = S(P, "text", { x: 590, y: 60, "text-anchor": "end", class: "pbig" }), sub = S(P, "text", { x: 590, y: 84, "text-anchor": "end", class: "pm" });
-      const tt = S(P, "text", { x: 105, y: 290, "text-anchor": "middle", class: "pl" });
+      // Tanque de óleo com serpentina: a água fria entra pela válvula, passa na serpentina e sai aquecida
+      const coil = "M250 112H420V142H280V172H420V202H280V232H420V250H470";
+      const pipeIn = "M10 112H250", pipeOut = "M470 250H590";
+      S(P, "path", { d: pipeIn, fill: "none", "stroke-width": 22, style: "stroke:var(--steel)" });
+      S(P, "path", { d: pipeOut, fill: "none", "stroke-width": 22, style: "stroke:var(--steel)" });
+      S(P, "rect", { x: 240, y: 70, width: 200, height: 220, rx: 14, style: "fill:var(--card);stroke:var(--steel-d)", "stroke-width": 3 });
+      const oil = S(P, "rect", { x: 244, y: 92, width: 192, height: 194, rx: 10 });
+      S(P, "text", { x: 340, y: 88, "text-anchor": "middle", class: "pm" }, "Óleo hidráulico");
+      S(P, "path", { d: coil, fill: "none", "stroke-width": 12, "stroke-linejoin": "round", style: "stroke:var(--steel-d)" });
+      const fIn = S(P, "path", { d: pipeIn, fill: "none", "stroke-width": 10, "stroke-dasharray": "14 10", style: "stroke:#4aa3e0" });
+      const fCoil = S(P, "path", { d: coil, fill: "none", "stroke-width": 6, "stroke-dasharray": "12 9", "stroke-linejoin": "round", style: "stroke:#7cc4f0" });
+      const fOut = S(P, "path", { d: pipeOut, fill: "none", "stroke-width": 10, "stroke-dasharray": "14 10", style: "stroke:#e8a06a" });
+      // Válvula proporcional com atuador
+      S(P, "path", { d: "M110 94L170 130V94L110 130Z", style: "fill:var(--metal-b)" });
+      S(P, "rect", { x: 134, y: 54, width: 12, height: 58, style: "fill:var(--steel-d)" });
+      S(P, "rect", { x: 104, y: 28, width: 72, height: 30, rx: 6, style: "fill:var(--metal-a)" });
+      S(P, "text", { x: 140, y: 48, "text-anchor": "middle", class: "pt", style: "fill:#fff" }, "VALV");
+      S(P, "text", { x: 10, y: 150, class: "pm" }, "Água fria");
+      S(P, "text", { x: 590, y: 284, "text-anchor": "end", class: "pm" }, "Água aquecida");
+      // Termômetro do óleo
+      S(P, "rect", { x: 480, y: 60, width: 22, height: 170, rx: 11, style: "fill:var(--card);stroke:var(--steel-d)", "stroke-width": 2 });
+      const bar = S(P, "rect", { x: 485, width: 12, rx: 6, style: "fill:#e5484d" });
+      const yT = T => 225 - (T - 20) / 100 * 160;
+      for (const T of [20, 40, 100, 120]) { S(P, "path", { d: `M502 ${yT(T)}h8`, "stroke-width": 2, style: "stroke:var(--ink)" }); S(P, "text", { x: 514, y: yT(T) + 5, class: "pt" }, `${T}`); }
+      S(P, "rect", { x: 480, y: yT(100), width: 22, height: yT(40) - yT(100), style: "fill:#3cc077;opacity:.15" });
+      const big = S(P, "text", { x: 10, y: 214, class: "pbig" }), sub = S(P, "text", { x: 10, y: 240, class: "pm" }), sub2 = S(P, "text", { x: 10, y: 262, class: "pm" });
+      const tt = S(P, "text", { x: 340, y: 275, "text-anchor": "middle", class: "pl", style: "fill:#fff" });
       return (st, io) => {
-        const T = io.analog("S_TEMP");
-        bar.setAttribute("y", yT(T)); bar.setAttribute("height", 245 - yT(T) + 4);
-        flow.style.opacity = st.pos / 100; flow.setAttribute("stroke-dashoffset", -(st.fl * st.pos * 1.2) % 28);
+        const T = io.analog("S_TEMP"), k = Math.max(0, Math.min(1, (T - 20) / 100));
+        // Óleo frio = âmbar; óleo quente = laranja avermelhado
+        oil.style.fill = `rgb(${Math.round(214 + 20 * k)},${Math.round(160 - 90 * k)},${Math.round(60 - 30 * k)})`;
+        bar.setAttribute("y", yT(T)); bar.setAttribute("height", 225 - yT(T) + 4);
+        const op = st.pos / 100, off = -(st.fl * (20 + st.pos * 1.4));
+        [fIn, fCoil, fOut].forEach(f => { f.style.opacity = op > 0.01 ? 0.35 + 0.65 * op : 0; f.setAttribute("stroke-dashoffset", off); });
         big.textContent = `${st.pos.toFixed(0)} % aberta`;
-        sub.textContent = io.modo === "plc" ? `ABERTURA (MD28) = ${io.real("ABERTURA").toFixed(1)}` : `ABERTURA = ${io.real("ABERTURA").toFixed(1)} · PQW256 = ${io.num("VALV")}`;
+        sub.textContent = `ABERTURA (MD28) = ${io.real("ABERTURA").toFixed(1)}`;
+        sub2.textContent = io.modo === "plc" ? "" : `PQW256 = ${io.num("VALV")}`;
         tt.textContent = `${io.real("TEMPERATURA").toFixed(1)} °C`;
       };
     },

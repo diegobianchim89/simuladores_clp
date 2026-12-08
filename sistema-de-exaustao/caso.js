@@ -24,6 +24,7 @@ CLP.caso({
     ["EXAUSTOR2", "Q 124.1", "BOOL", "Exaustor 2"],
     ["EXAUSTORM", "Q 124.2", "BOOL", "Exaustor de linha"],
   ],
+  painelLinhas: 2,
   controles: [
     { tipo: "botao", s: "LIGA1", rot: "LIGA1", end: "I124.0", cor: "verde", tecla: "1" },
     { tipo: "botao", s: "DESL1", rot: "DESL1", end: "I124.1", cor: "vermelho", tecla: "q" },
@@ -35,11 +36,13 @@ CLP.caso({
   saidas: [{ s: "EXAUSTOR1", disp: "contator", tag: "K1", rot: "Exaustor 1" }, { s: "EXAUSTOR2", disp: "contator", tag: "K2", rot: "Exaustor 2" }, { s: "EXAUSTORM", disp: "contator", tag: "K3", rot: "Exaustor da linha" }],
   planta: {
     vb: [600, 320],
-    estado: () => ({ v: [0, 0, 0], a: [0, 0, 0], flow: 0 }),
+    estado: () => ({ v: [0, 0, 0], a: [0, 0, 0], off: [0, 0, 0, 0] }),
     passo(st, io, dt) {
       const s = dt / 1000;
       ["EXAUSTOR1", "EXAUSTOR2", "EXAUSTORM"].forEach((k, i) => { st.v[i] += ((io.bit(k) ? 1 : 0) - st.v[i]) * Math.min(1, s / (io.bit(k) ? .6 : 1.5)); st.a[i] = (st.a[i] + st.v[i] * 720 * s) % 360; });
-      st.flow += s;
+      // Cada trecho anda sempre no mesmo sentido; o ramo final soma o ar dos exaustores ligados
+      st.off[0] += st.v[0] * 60 * s; st.off[1] += st.v[1] * 60 * s;
+      st.off[2] += (st.v[0] + st.v[1] + st.v[2]) * 40 * s;
     },
     desenha(P) {
       const duct = (d) => { S(P, "path", { d, fill: "none", "stroke-width": 26, "stroke-linejoin": "round", style: "stroke:var(--steel)" }); return S(P, "path", { d, fill: "none", "stroke-width": 4, "stroke-dasharray": "10 14", "stroke-linecap": "round", style: "stroke:var(--water)" }); };
@@ -50,7 +53,10 @@ CLP.caso({
       const st0 = S(P, "text", { x: 20, y: 160, class: "pm" });
       return (st, io) => {
         fans.forEach((f, i) => f.set(st.a[i]));
-        [[f1, 0], [f2, 1], [fm, 2]].forEach(([p, i]) => { p.style.opacity = st.v[i] > .05 ? 1 : 0; p.setAttribute("stroke-dashoffset", -st.flow * 60 * st.v[i]); });
+        [[f1, 0], [f2, 1]].forEach(([p, i]) => { p.style.opacity = Math.min(1, st.v[i] * 1.5); p.setAttribute("stroke-dashoffset", -st.off[i]); });
+        const tot = st.v[0] + st.v[1] + st.v[2];
+        fm.style.opacity = Math.min(1, tot * 1.5); fm.setAttribute("stroke-dashoffset", -st.off[2]);
+        fm.setAttribute("stroke-width", 3 + tot * 1.6); fm.setAttribute("stroke-dasharray", `${8 + tot * 4} 14`);
         const n = ["EXAUSTOR1", "EXAUSTOR2", "EXAUSTORM"].filter(k => io.bit(k)).length;
         st0.textContent = `${n} de 3 ligados`;
       };

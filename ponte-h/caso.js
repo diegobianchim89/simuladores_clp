@@ -31,11 +31,16 @@ CLP.caso({
   ],
   saidas: [{ s: "S1_S4", disp: "contator", tag: "S1·S4", rot: "Drivers S1 e S4" }, { s: "S2_S3", disp: "contator", tag: "S2·S3", rot: "Drivers S2 e S3" }],
   seguranca: io => both(io) ? "As duas diagonais da ponte ligaram juntas: a fonte entra em curto. Uma saída precisa bloquear a outra." : null,
+  leituras: ["PULSOSEG"],
   planta: {
     vb: [600, 400],
-    estado: () => ({ speed: 0, ang: 0, fuse: false, tOff: 99, blink: 0 }),
+    estado: () => ({ speed: 0, ang: 0, fuse: false, tOff: 99, blink: 0, tSeg: 0, prevSeg: false }),
     passo(st, io, dt) {
       const s = dt / 1000; st.blink += s;
+      const seg = io.bit("PULSOSEG");
+      if (seg && !st.prevSeg) st.tSeg = 0;
+      if (seg) st.tSeg += s;
+      st.prevSeg = seg;
       if (both(io)) st.fuse = true;
       const a = io.bit("S1_S4"), b = io.bit("S2_S3");
       const target = st.fuse ? 0 : a && !b ? 1 : b && !a ? -1 : 0;
@@ -67,7 +72,11 @@ CLP.caso({
       const mot = D.motor(P, 280, mid, 46, "M");
       const arrow = S(P, "path", { fill: "none", "stroke-width": 5, "stroke-linecap": "round" }), head = S(P, "path", {});
       const lbl = S(P, "text", { x: 280, y: 385, "text-anchor": "middle", class: "pl" });
-      const seg = S(P, "text", { x: 580, y: 385, "text-anchor": "end", class: "pm" });
+      const segG = S(P, "g");
+      S(segG, "rect", { x: 404, y: 350, width: 192, height: 44, rx: 8, style: "fill:var(--warn-bg)" });
+      const segT = S(segG, "text", { x: 500, y: 368, "text-anchor": "middle", style: "fill:var(--warn-fg);font:700 13px var(--font-body)" });
+      S(segG, "rect", { x: 416, y: 377, width: 168, height: 8, rx: 4, style: "fill:rgba(0,0,0,.12)" });
+      const segBar = S(segG, "rect", { x: 416, y: 377, height: 8, rx: 4, style: "fill:var(--warn-fg)" });
       return (st, io) => {
         const flow = !st.fuse, a = io.bit("S1_S4") && flow, b = io.bit("S2_S3") && flow;
         legs.forEach(f => f(io, flow, a ? "var(--coil)" : "var(--noflow)"));
@@ -85,12 +94,16 @@ CLP.caso({
         }
         lbl.textContent = st.fuse ? "CURTO NA PONTE: fusível queimado" : !mv ? "Motor parado" : cw ? "Sentido horário (S1 e S4)" : "Sentido anti-horário (S2 e S3)";
         lbl.style.fill = st.fuse ? "var(--bad)" : "var(--ink)";
-        seg.textContent = io.bit("PULSOSEG") ? "Pausa de segurança ativa" : "";
+        const on = io.bit("PULSOSEG"), rest = Math.max(0, 10 - st.tSeg);
+        segG.style.display = on ? "" : "none";
+        segT.textContent = `Tempo de segurança: ${rest.toFixed(1).replace(".", ",")} s`;
+        segBar.setAttribute("width", 168 * rest / 10);
       };
     },
     mensagem(st, io) {
       if (st.fuse) return { cls: "bad", t: "Curto-circuito na ponte", b: "As duas diagonais conduziram juntas. Corrija o intertravamento e troque o fusível.", botao: "Trocar fusível" };
       if (io.bit("B3")) return { cls: "warn", t: "Emergência acionada", b: "Nada pode ligar com a emergência acionada." };
+      if (io.bit("PULSOSEG") && !io.bit("S1_S4") && !io.bit("S2_S3")) return { cls: "warn", t: `Tempo de segurança: ${Math.max(0, 10 - st.tSeg).toFixed(1).replace(".", ",")} s`, b: "O motor precisa parar antes de uma nova partida. B1 e B2 ficam bloqueados até o tempo acabar." };
       if (io.bit("S1_S4")) return { cls: "good", t: "Sentido horário", b: "S1 e S4 conduzem: a corrente passa pelo motor da esquerda para a direita." };
       if (io.bit("S2_S3")) return { cls: "info", t: "Sentido anti-horário", b: "S2 e S3 conduzem: a corrente atravessa o motor no sentido oposto." };
       return { cls: "", t: "Motor parado", b: "Use B1 ou B2. Depois de desligar em B0, espere 10 s para uma nova partida." };

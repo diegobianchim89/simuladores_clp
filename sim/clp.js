@@ -557,6 +557,8 @@ function buildPanel() {
     return "";
   };
   $("panel").innerHTML = CASO.controles.map(c => mk(c, false)).join("");
+  // painelLinhas: controles em colunas (um sistema por coluna), preenchidas de cima para baixo
+  if (CASO.painelLinhas) { const pn = $("panel"); pn.style.display = "grid"; pn.style.gridTemplateRows = `repeat(${CASO.painelLinhas}, auto)`; pn.style.gridAutoFlow = "column"; pn.style.justifyContent = "space-around"; }
   const barItems = CASO.controles.filter(c => c.tipo !== "sensor").map(c => mk(c, true)).join("");
   $("mbar").innerHTML = barItems + (MODO === "desafio" ? `<div class="mode" role="group"><button class="stop" data-mode="stop" aria-pressed="true"><i></i>STOP</button><button class="run" data-mode="run" aria-pressed="false"><i></i>RUN</button></div>` : "");
   if (barItems || MODO === "desafio") document.body.classList.add("has-bar");

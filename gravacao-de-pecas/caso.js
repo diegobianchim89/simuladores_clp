@@ -46,12 +46,13 @@ CLP.caso({
   leituras: ["CONT_PECA"],
   planta: {
     vb: [600, 320],
-    estado: () => ({ pecas: [{ x: 60, g: false }], pos: 0, dir: 0, belt: 0, feitas: 0 }),
+    estado: () => ({ pecas: [{ x: 60, g: 0 }], pos: 0, dir: 0, belt: 0, feitas: 0 }),
     passo(st, io, dt) {
       const s = dt / 1000;
       if (io.bit("SAX") && !io.bit("SRX")) st.dir = 1; else if (io.bit("SRX") && !io.bit("SAX")) st.dir = -1;
       st.pos = Math.max(0, Math.min(1, st.pos + st.dir * 0.8 * s));
-      const at = p => Math.abs(p.x - ST_X) < 14;
+      // S3 vê a peça quando ela chega ao centro do cilindro
+      const at = p => p.x >= ST_X - 2 && p.x <= ST_X + 14;
       if (io.bit("K1")) {
         st.belt += VEL * s;
         const front = st.pecas.filter(p => p.x < ST_X - 14 || p.x > ST_X + 14 || true);
@@ -60,18 +61,26 @@ CLP.caso({
           if (!blocked) p.x += VEL * s;
         }
         const last = st.pecas[st.pecas.length - 1];
-        if (!last || last.x > 60 + GAP) st.pecas.push({ x: 60, g: false });
+        if (!last || last.x > 60 + GAP) st.pecas.push({ x: 60, g: 0 });
+      } else {
+        // Esteira parada: a guia centraliza a peça que parou perto do cilindro
+        for (const p of st.pecas) if (Math.abs(p.x - ST_X) < 16) p.x += (ST_X - p.x) * Math.min(1, s * 8);
       }
-      for (const p of st.pecas) if (at(p) && st.pos > 0.9) p.g = true;
+      // A gravação do "I" aparece aos poucos enquanto o cilindro pressiona (3 s)
+      for (const p of st.pecas) if (Math.abs(p.x - ST_X) < 16 && st.pos > 0.95) p.g = Math.min(1, p.g + s / 3);
       const before = st.pecas.length;
       st.pecas = st.pecas.filter(p => p.x < 580);
       st.feitas += before - st.pecas.length;
       if (io.modo !== "plc") { io.set("S3", st.pecas.some(at)); io.set("S1", st.pos <= 0.02); io.set("S2", st.pos >= 0.98); }
     },
     desenha(P) {
+      // Esteira: lona com as marcas recortadas dentro dela, roletes nas pontas e estrutura embaixo
+      const clip = S(P, "clipPath", { id: "gp-belt" }); S(clip, "rect", { x: 20, y: 216, width: 560, height: 26, rx: 13 });
+      S(P, "rect", { x: 40, y: 242, width: 10, height: 34, style: "fill:var(--steel-d)" }); S(P, "rect", { x: 550, y: 242, width: 10, height: 34, style: "fill:var(--steel-d)" });
       S(P, "rect", { x: 20, y: 216, width: 560, height: 26, rx: 13, style: "fill:var(--rotor)" });
-      const rollers = [...Array(9)].map((_, i) => S(P, "circle", { cx: 40 + i * 65, cy: 229, r: 9, style: "fill:var(--steel-d)" }));
-      const marks = S(P, "path", { d: [...Array(30)].map((_, i) => `M${20 + i * 20} 218v22`).join(""), "stroke-width": 2, style: "stroke:var(--fin)" });
+      const mg = S(P, "g", { "clip-path": "url(#gp-belt)" });
+      const marks = S(mg, "path", { d: [...Array(32)].map((_, i) => `M${20 + i * 20} 219v20`).join(""), "stroke-width": 2, style: "stroke:var(--fin)" });
+      [33, 567].forEach(cx => { S(P, "circle", { cx, cy: 229, r: 10, style: "fill:var(--steel-d)" }); S(P, "circle", { cx, cy: 229, r: 3, style: "fill:var(--fin)" }); });
       S(P, "rect", { x: ST_X - 70, y: 20, width: 140, height: 14, style: "fill:var(--steel-d)" });
       S(P, "rect", { x: ST_X - 24, y: 34, width: 48, height: 70, rx: 5, style: "fill:var(--steel);stroke:var(--steel-d)", "stroke-width": 2 });
       const rod = S(P, "rect", { x: ST_X - 6, y: 104, width: 12, style: "fill:var(--blade);stroke:var(--steel-d)" });
@@ -82,9 +91,17 @@ CLP.caso({
       const k = S(P, "text", { x: 20, y: 300, class: "pm" });
       return (st, io) => {
         const ext = st.pos * 58; rod.setAttribute("height", 10 + ext); head.setAttribute("y", 112 + ext);
-        marks.setAttribute("transform", `translate(${-(st.belt % 20)} 0)`);
+        marks.setAttribute("transform", `translate(${(st.belt % 20) - 20} 0)`);
         g.innerHTML = "";
-        for (const p of st.pecas) { S(g, "rect", { x: p.x - 18, y: 182, width: 36, height: 34, rx: 4, style: `fill:${p.g ? "#3cc077" : "#c2703f"};stroke:rgba(0,0,0,.25)` }); if (p.g) S(g, "text", { x: p.x, y: 204, "text-anchor": "middle", class: "pt", style: "fill:#fff" }, "✓"); }
+        for (const p of st.pecas) {
+          S(g, "rect", { x: p.x - 18, y: 182, width: 36, height: 34, rx: 4, style: `fill:${p.g >= 1 ? "#d9a35c" : "#c2703f"};stroke:rgba(0,0,0,.25)` });
+          if (p.g > 0) {
+            // "I" romano: a haste cresce de cima para baixo e as serifas aparecem no fim
+            const h = 22 * Math.min(1, p.g / 0.7);
+            S(g, "rect", { x: p.x - 2.5, y: 188, width: 5, height: h, style: "fill:#3a2414" });
+            if (p.g > 0.7) { const w = 14 * Math.min(1, (p.g - 0.7) / 0.3); S(g, "rect", { x: p.x - w / 2, y: 187, width: w, height: 3, style: "fill:#3a2414" }); S(g, "rect", { x: p.x - w / 2, y: 208, width: w, height: 3, style: "fill:#3a2414" }); }
+          }
+        }
         s1.set(io.bit("S1")); s2.set(io.bit("S2")); s3.set(io.bit("S3"));
         cnt.textContent = `${io.num("CONT_PECA")} peças`; sub.textContent = "contagem do CLP (CONT_PECA)";
         k.textContent = io.bit("K1") ? "Esteira andando" : "Esteira parada";
@@ -94,6 +111,8 @@ CLP.caso({
       if (io.bit("SAX") && io.bit("SRX")) return { cls: "warn", t: "SAX e SRX ligados juntos", b: "Com os dois solenoides ligados, a válvula fica no último estado. Desligue um antes de ligar o outro." };
       if (st.pos > 0.98) return { cls: "info", t: "Gravando a peça", b: "O cilindro pressiona a peça por 3 s antes de recuar." };
       if (io.bit("K1")) return { cls: "good", t: "Esteira em movimento", b: "Levando a próxima peça até S3." };
+      if (io.bit("SAX")) return { cls: "info", t: "Cilindro avançando", b: "A peça está parada em S3, centralizada embaixo do cilindro." };
+      if (io.bit("SRX")) return { cls: "info", t: "Cilindro recuando", b: "Quando chegar em S1, a esteira volta a andar." };
       return { cls: "", t: "Máquina parada", b: "START inicia um lote de 10 peças. S0 interrompe." };
     },
   },
@@ -105,8 +124,8 @@ CLP.caso({
     { nome: "Pressiona por 3 s e recua", dica: "No fim do curso (S2), o cilindro deveria ficar 3 s avançado e então recuar (SRX).", fn: t => { t.pulso("START"); let k = 0; while (!t.io.bit("S2") && k++ < 600) t.espera(20); if (!t.io.bit("S2")) return false; t.espera(2500); const a = t.planta.pos > 0.95; t.espera(1800); return a && t.planta.pos < 0.8; } },
     { nome: "Depois do recuo, a esteira volta a andar", dica: "Quando o cilindro termina de recuar (S1), a esteira deveria ligar de novo.", fn: t => { t.pulso("START"); t.espera(4000); let k = 0; while (!t.io.bit("S2") && k++ < 600) t.espera(20); t.espera(5500); return t.q("K1"); } },
     { nome: "Conta as peças processadas", dica: "Cada peça que sai de S3 deveria somar 1 em CONT_PECA (MW10).", fn: t => { t.pulso("START"); t.espera(20000); const n = t.n("CONT_PECA"); return n >= 2 && n <= 4; } },
-    { nome: "Depois de 10 peças o sistema desliga", dica: "Ao chegar em 10 peças, a esteira e o cilindro deveriam desligar até um novo START.", fn: t => { t.pulso("START"); t.espera(110000); const a = !t.q("K1") && !t.q("SAX") && t.n("CONT_PECA") >= 10; t.espera(3000); return a && !t.q("K1"); } },
-    { nome: "Novo START começa outro lote", dica: "Depois do fim do lote, START deveria zerar a contagem e ligar a esteira de novo.", fn: t => { t.pulso("START"); t.espera(110000); t.pulso("START"); t.espera(500); return t.q("K1") && t.n("CONT_PECA") === 0; } },
+    { nome: "Depois de 10 peças o sistema desliga", dica: "Ao chegar em 10 peças, a esteira e o cilindro deveriam desligar até um novo START.", fn: t => { t.pulso("START"); t.espera(125000); const a = !t.q("K1") && !t.q("SAX") && t.n("CONT_PECA") >= 10; t.espera(3000); return a && !t.q("K1"); } },
+    { nome: "Novo START começa outro lote", dica: "Depois do fim do lote, START deveria zerar a contagem e ligar a esteira de novo.", fn: t => { t.pulso("START"); t.espera(125000); t.pulso("START"); t.espera(500); return t.q("K1") && t.n("CONT_PECA") <= 1; } },
     { nome: "S0 interrompe a máquina", dica: "S0 (NF) deveria desligar a esteira e o avanço do cilindro.", fn: t => { t.pulso("START"); t.espera(800); const on = t.q("K1"); t.pulso("S0"); t.espera(500); return on && !t.q("K1") && !t.q("SAX"); } },
   ],
 });

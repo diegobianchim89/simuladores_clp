@@ -32,7 +32,7 @@ CLP.caso({
   leituras: ["N_PECA"],
   planta: {
     vb: [600, 300],
-    estado: () => ({ pecas: [], ta: 0, tb: 0, semMP: false, bRapida: false, jam: false, eIn: 0, eOut: 0 }),
+    estado: () => ({ pecas: [], ta: 0, tb: 0, semMP: false, bRapida: false, jam: false, eIn: 0, eOut: 0, add: 0, rem: 0, aviso: "", tAviso: 0 }),
     passo(st, io, dt) {
       const s = dt / 1000;
       if (io.modo === "plc") return;
@@ -42,9 +42,18 @@ CLP.caso({
       if (B && st.pecas.length && st.tb > (st.bRapida ? 0.6 : 1.6)) { st.tb = 0; st.pecas.shift(); st.eOut = 0.3; }
       if (!B) st.tb = Math.min(st.tb, 1.6);
       st.eIn = Math.max(0, st.eIn - s); st.eOut = Math.max(0, st.eOut - s);
+      // Peças colocadas ou retiradas à mão: passam pelos mesmos sensores, uma de cada vez
+      if (st.add && st.eIn === 0) { st.add--; if (st.pecas.length < 10) { st.pecas.push(0); st.eIn = 0.3; } else { st.add = 0; st.aviso = "Buffer cheio: não cabe mais peça"; st.tAviso = 2.5; } }
+      if (st.rem && st.eOut === 0) { st.rem--; if (st.pecas.length > 0) { st.pecas.shift(); st.eOut = 0.3; } else { st.rem = 0; st.aviso = "Buffer vazio: não há peça para retirar"; st.tAviso = 2.5; } }
+      st.tAviso = Math.max(0, st.tAviso - s);
       io.set("S_ENTRADA", st.eIn > 0); io.set("S_SAIDA", st.eOut > 0);
     },
-    acoes: [{ rot: "Faltar matéria-prima em A", fn: st => { st.semMP = !st.semMP; } }, { rot: "Máquina B rápida / lenta", fn: st => { st.bRapida = !st.bRapida; } }],
+    acoes: [
+      { rot: "Adicionar peça", fn: st => { st.add++; } },
+      { rot: "Remover peça", fn: st => { st.rem++; } },
+      { rot: "Faltar matéria-prima em A", fn: st => { st.semMP = !st.semMP; } },
+      { rot: "Máquina B rápida / lenta", fn: st => { st.bRapida = !st.bRapida; } },
+    ],
     desenha(P) {
       const box = (x, n) => { S(P, "rect", { x, y: 120, width: 90, height: 90, rx: 8, style: "fill:var(--metal-b)" }); S(P, "text", { x: x + 45, y: 172, "text-anchor": "middle", class: "pl", style: "fill:#fff" }, n); return S(P, "circle", { cx: x + 78, cy: 132, r: 6 }); };
       const la = box(10, "Máq. A"), lb = box(500, "Máq. B");
@@ -65,6 +74,7 @@ CLP.caso({
     },
     mensagem(st, io) {
       if (st.jam || st.pecas.length > 10) return { cls: "bad", t: "Esteira travada", b: "A máquina A continuou mandando peças com o buffer cheio.", botao: "Limpar a esteira" };
+      if (st.tAviso > 0) return { cls: "warn", t: st.aviso, b: "O buffer vai de 0 a 10 peças." };
       if (io.bit("BUFFER_CHEIO")) return { cls: "info", t: "Buffer cheio", b: "A máquina A está parada até a B retirar peças." };
       if (io.bit("BUFFER_VAZIO")) return { cls: "warn", t: "Buffer vazio", b: "A máquina B está parada esperando peças." };
       return { cls: "good", t: "Linhas trabalhando", b: "Use os botões acima para mudar o ritmo das máquinas." };

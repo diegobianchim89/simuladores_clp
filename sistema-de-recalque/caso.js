@@ -41,7 +41,9 @@ CLP.caso({
     passo(st, io, dt) {
       const s = dt / 1000, b1 = io.bit("B1") && st.tq > 0.02, bs = io.bit("BSOL") && st.cx > 0.01;
       const q1 = b1 ? 0.1 * s : 0, q2 = bs ? 0.07 * s : 0;
-      st.cx += q1 - q2; st.tq += (q2 - q1) * 0.7;
+      // O processo consome a água da caixa; o tanque se enche sozinho pelo abastecimento
+      st.fill = st.tq < 0.95;
+      st.cx += q1 - q2; st.tq += -q1 * 0.7 + (st.fill ? 0.03 * s : 0);
       st.over = st.cx > 1; st.cx = Math.max(0, Math.min(1, st.cx)); st.tq = Math.max(0, Math.min(1, st.tq));
       st.a1 = (st.a1 + (b1 ? 900 : 0) * s) % 360; st.a2 = (st.a2 + (bs ? 900 : 0) * s) % 360; st.f += s;
       io.set("SNBC", st.cx >= SN.SNBC); io.set("SNAC", st.cx >= SN.SNAC); io.set("SNBT", st.tq >= SN.SNBT);
@@ -49,10 +51,14 @@ CLP.caso({
     desenha(P) {
       const pipe = d => { S(P, "path", { d, fill: "none", "stroke-width": 12, "stroke-linejoin": "round", style: "stroke:var(--steel)" }); return S(P, "path", { d, fill: "none", "stroke-width": 4, "stroke-dasharray": "8 10", style: "stroke:var(--water)" }); };
       const p1 = pipe("M470 330V350H330V235M330 195V20H150V40");
-      const p2 = pipe("M120 240V290M100 290H40M40 290V365H470V350");
+      const p2 = pipe("M120 240V272M138 290H186");
+      const p3 = pipe("M598 165H556V205");
+      S(P, "rect", { x: 186, y: 268, width: 120, height: 46, rx: 8, style: "fill:var(--metal-b)" });
+      S(P, "text", { x: 246, y: 297, "text-anchor": "middle", class: "pl", style: "fill:#fff" }, "Injetoras");
+      S(P, "text", { x: 592, y: 155, "text-anchor": "end", class: "pm" }, "Abastecimento");
       const caixa = D.tank(P, 60, 40, 150, 200, "Caixa"), tanque = D.tank(P, 400, 200, 180, 150, "Tanque");
       const b1 = D.pump(P, 330, 215, "B1"), bs = D.pump(P, 120, 290, "");
-      S(P, "text", { x: 150, y: 330, "text-anchor": "middle", class: "pl" }, "BSOL"); S(P, "text", { x: 52, y: 356, class: "pm" }, "Processo (refrigeração)");
+      S(P, "text", { x: 120, y: 336, "text-anchor": "middle", class: "pl" }, "BSOL"); S(P, "text", { x: 246, y: 336, "text-anchor": "middle", class: "pm" }, "Refrigeração");
       const lvl = (y0, h, f) => y0 + h - f * h;
       const tags = [["SNAC", 210, lvl(40, 200, SN.SNAC)], ["SNBC", 210, lvl(40, 200, SN.SNBC)], ["SNBT", 580, lvl(200, 150, SN.SNBT)]].map(([k, x, y]) => [k, D.sensorTag(P, x + 16, y, k)]);
       const over = S(P, "text", { x: 135, y: 30, "text-anchor": "middle", class: "pl", style: "fill:var(--bad)" });
@@ -61,12 +67,13 @@ CLP.caso({
         caixa.set(st.cx); tanque.set(st.tq); b1.set(st.a1); bs.set(st.a2);
         p1.style.opacity = io.bit("B1") && st.tq > 0.02 ? 1 : 0; p1.setAttribute("stroke-dashoffset", -st.f * 40);
         p2.style.opacity = io.bit("BSOL") && st.cx > 0.01 ? 1 : 0; p2.setAttribute("stroke-dashoffset", -st.f * 40);
+        p3.style.opacity = st.fill ? 1 : 0; p3.setAttribute("stroke-dashoffset", -st.f * 25);
         tags.forEach(([k, g]) => g.set(io.bit(k)));
         over.textContent = st.over ? "Transbordando!" : "";
         modo.textContent = io.bit("CS") ? "Modo AUTOMÁTICO" : "Modo MANUAL";
       };
     },
-    acoes: [{ rot: "Esvaziar a caixa", fn: st => { st.tq = Math.min(1, st.tq + st.cx * 0.7); st.cx = 0.05; } }, { rot: "Esvaziar o tanque", fn: st => { st.tq = 0.03; } }, { rot: "Encher o tanque", fn: st => { st.tq = 0.9; } }],
+    acoes: [{ rot: "Esvaziar a caixa", fn: st => { st.cx = 0.05; } }, { rot: "Esvaziar o tanque", fn: st => { st.tq = 0.03; } }, { rot: "Encher o tanque", fn: st => { st.tq = 0.9; } }],
     mensagem(st, io) {
       if (st.over) return { cls: "warn", t: "Caixa transbordando", b: "No manual, o operador é quem desliga a bomba. No automático, SNAC deveria desligar B1." };
       if (io.bit("B1") && st.tq <= 0.02) return { cls: "warn", t: "B1 ligada com o tanque vazio", b: "A bomba está trabalhando a seco: use SNBT para protegê-la." };

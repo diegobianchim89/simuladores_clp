@@ -41,20 +41,23 @@ CLP.caso({
       for (const T of [20, 100, 180, 250, 300]) { S(P, "path", { d: `M351 ${yT(T)}h10`, "stroke-width": 2, style: "stroke:var(--ink)" }); S(P, "text", { x: 365, y: yT(T) + 5, class: "pt" }, `${T}`); }
       S(P, "rect", { x: 325, y: yT(250), width: 26, height: yT(180) - yT(250), style: "fill:#3cc077;opacity:.18" });
       const big = S(P, "text", { x: 590, y: 120, "text-anchor": "end", class: "pbig" }), sub = S(P, "text", { x: 590, y: 146, "text-anchor": "end", class: "pm" }, "VALOR_TEMP (MD20)");
-      const lb = D.lamp(P, 500, 210, 16, "Baixa", "#ffd54a"), la = D.lamp(P, 560, 210, 16, "Alta", "#f05252");
+      const lb = D.lamp(P, 500, 210, 16, "Baixa", "#4aa3e0"), la = D.lamp(P, 560, 210, 16, "Alta", "#f05252");
       return (st, io) => {
         const T = io.analog("SENSOR_TEMP");
         glow.style.opacity = Math.max(0, Math.min(.9, (T - 20) / 300 + Math.sin(st.fl * 6) * 0.03));
         bar.setAttribute("y", yT(T)); bar.setAttribute("height", 270 - yT(T) + 4);
         big.textContent = `${io.real("VALOR_TEMP").toFixed(1)} °C`;
         lb.set(io.bit("TEMP_BAIXA")); la.set(io.bit("TEMP_ALTA"));
+        // Destaque em azul na temperatura baixa e em vermelho na alta
+        const cor = io.bit("TEMP_BAIXA") ? "#1f6fb8" : io.bit("TEMP_ALTA") ? "#d23a3a" : "";
+        big.style.fill = cor; bar.style.fill = io.bit("TEMP_BAIXA") ? "#4aa3e0" : "#e5484d";
       };
     },
     mensagem(st, io) {
       const T = io.analog("SENSOR_TEMP"), v = io.real("VALOR_TEMP");
       if (Math.abs(T - v) > 2) return { cls: "warn", t: "A leitura não confere", b: `O sensor está em ${T.toFixed(0)} °C, mas VALOR_TEMP mostra ${v.toFixed(1)}. Confira o SCALE (HI_LIM, LO_LIM e OUT).` };
       if (io.bit("TEMP_ALTA")) return { cls: "bad", t: "Temperatura alta", b: "O forno passou de 250 °C." };
-      if (io.bit("TEMP_BAIXA")) return { cls: "warn", t: "Temperatura baixa", b: "O forno está em 180 °C ou menos." };
+      if (io.bit("TEMP_BAIXA")) return { cls: "info", t: "Temperatura baixa", b: "O forno está em 180 °C ou menos." };
       return { cls: "good", t: "Temperatura na faixa", b: "Entre 180 °C e 250 °C. Mova o controle para testar os alertas." };
     },
   },
