@@ -69,11 +69,7 @@ CLP.caso({
       st.pecas = st.pecas.filter(p => !(p.cai && p.u > 190));
       const noFim = st.pecas.find(p => !p.cai && p.x >= FIM - 6 && (p.u || 0) < 12);
       if (io.modo === "plc") {
-        // Na bancada: um pulso em S1 (chave da maleta) coloca uma peça; o material vem da chave S2 no fim
-        const s1 = io.bit("S1");
-        if (s1 && !st.p1 && !st.pecas.some(p => p.x < INI + 50)) st.pecas.push({ x: INI, metal: true, u: 0 });
-        st.p1 = s1;
-        if (noFim) noFim.metal = io.bit("S2");
+        // Na bancada as peças entram pelos botões da tela; os sensores são as chaves da maleta
         return;
       }
       io.set("S1", st.pecas.some(p => !p.cai && Math.abs(p.x - INI) < 14));
@@ -81,8 +77,8 @@ CLP.caso({
       io.set("S4", st.c2 >= 0.98); io.set("S5", st.c1 >= 0.98);
     },
     acoes: [
-      { rot: "Colocar peça de metal", fn: st => { if (!st.pecas.some(p => !p.cai && p.x < INI + 50)) st.pecas.push({ x: INI, metal: true, u: 0 }); } },
-      { rot: "Colocar peça de plástico", fn: st => { if (!st.pecas.some(p => !p.cai && p.x < INI + 50)) st.pecas.push({ x: INI, metal: false, u: 0 }); } },
+      { rot: "Colocar peça de metal", plc: true, fn: st => { if (!st.pecas.some(p => !p.cai && p.x < INI + 50)) st.pecas.push({ x: INI, metal: true, u: 0 }); } },
+      { rot: "Colocar peça de plástico", plc: true, fn: st => { if (!st.pecas.some(p => !p.cai && p.x < INI + 50)) st.pecas.push({ x: INI, metal: false, u: 0 }); } },
     ],
     desenha(P) {
       // Rampas (a de cima é plástico, a de baixo é metal)

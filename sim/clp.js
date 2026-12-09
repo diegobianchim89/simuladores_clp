@@ -598,7 +598,8 @@ function buildPanel() {
   const bar = $("mbar"); const ro = new ResizeObserver(() => document.body.style.setProperty("--barh", bar.offsetHeight + 8 + "px")); ro.observe(bar);
   // Ações da planta (ex.: "Chegar carro")
   const ac = (CASO.planta && CASO.planta.acoes) || [];
-  $("acoes").innerHTML = MODO === "plc" ? "" : ac.map((a, i) => `<button class="mini" data-acao="${i}">${esc(a.rot)}</button>`).join("");
+  // No modo CLP real só aparecem as ações marcadas com plc: true (as que não existem na maleta)
+  $("acoes").innerHTML = ac.map((a, i) => MODO === "plc" && !a.plc ? "" : `<button class="mini" data-acao="${i}">${esc(a.rot)}</button>`).join("");
   document.querySelectorAll("[data-acao]").forEach(b => b.addEventListener("click", () => { const a = ac[+b.dataset.acao]; a.fn(STATE.planta, makeIO(STATE.mem, STATE.ctl)); }));
 }
 function renderPanel(io) {
