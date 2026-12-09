@@ -1,6 +1,51 @@
 /* Teste de resistência em móveis: cilindro pressiona a poltrona por 10 s */
 (function () {
 const D = CLP.D, S = CLP.svg;
+// Circuito pneumático no estilo FluidSim: cilindro de dupla ação e válvula 5/2 com solenoide Y1 e retorno por mola
+function pneu(P) {
+  const S = CLP.svg, AR = "#2b78cc", ESC = "var(--muted)";
+  const g = S(P, "g", { "stroke-linecap": "round" });
+  S(g, "text", { x: 20, y: 140, class: "pm", style: "font-weight:600" }, "Circuito pneumático");
+  // Cilindro (corte): corpo, êmbolo e haste
+  S(g, "rect", { x: 70, y: 152, width: 170, height: 28, style: "fill:none;stroke:var(--ink)", "stroke-width": 2 });
+  const emb = S(g, "line", { y1: 152, y2: 180, "stroke-width": 4, style: "stroke:var(--ink)" });
+  const haste = S(g, "line", { y1: 166, y2: 166, "stroke-width": 4, style: "stroke:var(--ink)" });
+  const camA = S(g, "rect", { x: 71, y: 153, height: 26, style: "fill:" + AR + ";opacity:.22" });
+  const camB = S(g, "rect", { y: 153, height: 26, style: "fill:" + AR + ";opacity:.22" });
+  // Marcas dos sensores na ponta da haste
+  const m1 = S(g, "text", { x: 248, y: 146, "text-anchor": "middle", class: "pt" }, "S1"), m2 = S(g, "text", { x: 348, y: 146, "text-anchor": "middle", class: "pt" }, "S2");
+  S(g, "path", { d: "M248 150v8M348 150v8", "stroke-width": 2, style: "stroke:var(--muted)" });
+  // Válvula 5/2: as portas ficam paradas e o corpo desliza
+  const X0 = 120, VY = 240, VH = 36;
+  const lA = S(g, "path", { d: `M${X0 + 12} ${VY}V210H85V180`, fill: "none", "stroke-width": 3 });
+  const lB = S(g, "path", { d: `M${X0 + 28} ${VY}V222H225V180`, fill: "none", "stroke-width": 3 });
+  S(g, "path", { d: `M${X0 + 20} ${VY + VH}V300`, fill: "none", "stroke-width": 3, style: "stroke:" + AR });
+  S(g, "circle", { cx: X0 + 20, cy: 308, r: 9, style: "fill:var(--card);stroke:var(--ink)", "stroke-width": 2 });
+  S(g, "path", { d: `M${X0 + 20} 301l5 8h-10z`, style: "fill:var(--ink)" });
+  S(g, "text", { x: X0 + 36, y: 312, class: "pt" }, "ar comprimido");
+  [8, 32].forEach(dx => S(g, "path", { d: `M${X0 + dx} ${VY + VH}v6m-5 0h10l-5 7z`, fill: "none", "stroke-width": 1.6, style: "stroke:var(--ink)" }));
+  S(g, "text", { x: X0 + 2, y: 237, "text-anchor": "end", class: "pt" }, "A"); S(g, "text", { x: X0 + 38, y: 237, class: "pt" }, "B");
+  const body = S(g, "g");
+  const arrow = (x1, y1, x2, y2) => { S(body, "line", { x1, y1, x2, y2, "stroke-width": 1.8, style: "stroke:var(--ink)" }); const a = Math.atan2(y2 - y1, x2 - x1), h = 6; S(body, "path", { d: `M${x2} ${y2}L${x2 - h * Math.cos(a - .45)} ${y2 - h * Math.sin(a - .45)}L${x2 - h * Math.cos(a + .45)} ${y2 - h * Math.sin(a + .45)}Z`, style: "fill:var(--ink)" }); };
+  [0, 40].forEach(dx => S(body, "rect", { x: dx, y: VY, width: 40, height: VH, style: "fill:var(--card);stroke:var(--ink)", "stroke-width": 2 }));
+  arrow(20, VH + VY - 2, 12, VY + 2); arrow(28, VY + 2, 32, VY + VH - 2);          // posição com Y1: P→A e B→escape
+  arrow(60, VH + VY - 2, 68, VY + 2); arrow(52, VY + 2, 48, VY + VH - 2);          // posição de mola: P→B e A→escape
+  S(body, "rect", { x: -16, y: VY + 8, width: 16, height: 20, style: "fill:var(--card);stroke:var(--ink)", "stroke-width": 2 });
+  S(body, "path", { d: `M-16 ${VY + 28}L0 ${VY + 8}`, "stroke-width": 1.6, style: "stroke:var(--ink)" });
+  const yl = S(body, "text", { x: -8, y: VY + 46, "text-anchor": "middle", class: "pt", style: "font-weight:700" }, "Y1");
+  S(body, "path", { d: `M80 ${VY + 18}l4 -8l4 16l4 -16l4 16l4 -8`, fill: "none", "stroke-width": 1.6, style: "stroke:var(--ink)" });
+  return (st, io) => {
+    const on = io.bit("Y1"), px = 78 + st.pos * 100;
+    emb.setAttribute("x1", px); emb.setAttribute("x2", px);
+    haste.setAttribute("x1", px); haste.setAttribute("x2", px + 170);
+    camA.setAttribute("width", Math.max(0, px - 71)); camB.setAttribute("x", px); camB.setAttribute("width", Math.max(0, 239 - px));
+    camA.style.opacity = on ? .25 : 0; camB.style.opacity = on ? 0 : .25;
+    body.setAttribute("transform", `translate(${on ? X0 : X0 - 40} 0)`);
+    lA.style.stroke = on ? AR : ESC; lB.style.stroke = on ? ESC : AR;
+    yl.style.fill = on ? "var(--coil)" : "var(--ink)";
+    m1.style.fill = io.bit("S1") ? "var(--ok)" : "var(--muted)"; m2.style.fill = io.bit("S2") ? "var(--ok)" : "var(--muted)";
+  };
+}
 CLP.caso({
   id: "teste-de-resistencia",
   titulo: "Teste de resistência em móveis",
@@ -36,7 +81,8 @@ CLP.caso({
       io.set("S1", st.pos <= 0.02); io.set("S2", st.pos >= 0.98);
     },
     desenha(P) {
-      S(P, "rect", { x: 20, y: 296, width: 560, height: 12, style: "fill:var(--steel-d)" });
+      S(P, "rect", { x: 360, y: 296, width: 220, height: 12, style: "fill:var(--steel-d)" });
+      const pn = pneu(P);
       // Poltrona
       const ch = S(P, "g");
       S(ch, "rect", { x: 380, y: 190, width: 150, height: 40, rx: 10, style: "fill:#7b5a44" });
@@ -63,6 +109,7 @@ CLP.caso({
         t1.textContent = st.hold > 0 ? `${st.hold.toFixed(1)} s` : st.pos <= .02 ? "Recuado" : on ? "Avançando" : "Recuando";
         t2.textContent = st.hold > 0 ? "pressionando a poltrona" : `curso: ${(st.pos * 100).toFixed(0)}%`;
         t3.textContent = on ? "Y1 ligado: ar no avanço" : "Y1 desligado: a mola da válvula manda recuar";
+        pn(st, io);
       };
     },
     mensagem(st, io) {

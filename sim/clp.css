@@ -288,3 +288,26 @@ body:has(.pv) { overflow: hidden; }
 .pv-side #acoes { margin-top: 12px; }
 /* Mensagem com altura fixa: a máquina não muda de tamanho quando o texto muda */
 .pv-plant .banner { flex: none; min-height: 66px; align-content: center; }
+
+/* Memórias na barra de LEDs */
+.memblk { display: grid; gap: 4px; }
+.led.mem { width: auto; min-width: 54px; padding: 0 3px; }
+.led.mem span { font-size: 9.5px; white-space: nowrap; }
+.led.mem .ma { opacity: .65; }
+.led.mem.on i { background: #5ab0ff; box-shadow: 0 0 7px #5ab0ff; }
+.memnum { display: flex; flex-wrap: wrap; gap: 2px 16px; font: 500 11.5px var(--font-mono); }
+/* Sinalização das saídas no painel */
+.sinal { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sinal h3 { margin: 0 0 8px; font: 600 13px var(--font-body); color: var(--muted); }
+.sinal-row { display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; }
+.plamp { display: grid; justify-items: center; gap: 2px; min-width: 62px; text-align: center; }
+.plamp i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6b7580, #39414a); border: 3px solid #9aa4ae; }
+.plamp.on i { background: radial-gradient(circle at 35% 30%, #fff3c4, #ffb020 60%); box-shadow: 0 0 12px #ffb020; border-color: #d48a00; }
+.plamp b { font: 600 11px var(--font-mono); }
+.plamp small { font: 500 10px var(--font-mono); color: var(--muted); }
+.pv-strip { grid-auto-flow: column; }
+.pv-strip { grid-template-columns: auto auto minmax(0, 1fr); grid-auto-flow: row; }
+.pv-strip #ledsIn, .pv-strip #ledsOut { flex-wrap: nowrap; }
+.pv-strip .led:not(.mem) { width: 38px; }
+.pv-strip .anav { grid-column: 1 / -1; }
+.pv-strip .anav:empty { display: none; }

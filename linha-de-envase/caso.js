@@ -41,13 +41,25 @@ CLP.caso({
   leituras: ["C_GARRAFA", "C_CAIXA"],
   planta: {
     vb: [600, 300],
-    estado: () => ({ gs: [], tg: 0, belt: 0, cx: 0, sel: 0, feitas: 0, sens: 0, sealing: false }),
+    estado: () => ({ gs: [], tg: 0, belt: 0, cx: 0, sel: 0, feitas: 0, sens: 0, sealing: false, ps: false }),
     passo(st, io, dt) {
       const s = dt / 1000;
       st.sel = io.bit("SELADORA") ? Math.min(1, st.sel + s * 3) : Math.max(0, st.sel - s * 3);
       if (st.cx >= 12 && st.sel > 0.9) st.sealing = true;
       if (st.sealing && !io.bit("SELADORA")) { st.sealing = false; st.cx = 0; st.feitas++; }
-      if (io.modo === "plc") return;
+      if (io.modo === "plc") {
+        // Na bancada: a esteira anda com ESTEIRA (Q124.0) e as garrafas fazem fila na entrada da caixa;
+        // cada pulso na chave SENSOR da maleta coloca a garrafa da frente na caixa
+        if (io.bit("ESTEIRA")) {
+          st.belt += VEL * s; st.tg += s;
+          st.gs.forEach((g, i) => { g.x = Math.min(g.x + VEL * s, SX - 10 - i * 26); });
+          if (st.tg > GAP && (!st.gs.length || st.gs[st.gs.length - 1].x > 46)) { st.tg = 0; st.gs.push({ x: 20 }); }
+        }
+        const sn = io.bit("SENSOR");
+        if (sn && !st.ps) { st.cx++; if (st.gs.length && st.gs[0].x > SX - 40) st.gs.shift(); }
+        st.ps = sn;
+        return;
+      }
       st.sens = Math.max(0, st.sens - s);
       if (io.bit("ESTEIRA")) {
         st.belt += VEL * s; st.tg += s;

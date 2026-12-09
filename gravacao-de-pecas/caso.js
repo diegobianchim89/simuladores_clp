@@ -64,7 +64,8 @@ CLP.caso({
         if (!last || last.x > 60 + GAP) st.pecas.push({ x: 60, g: 0 });
       } else {
         // Esteira parada: a guia centraliza a peça que parou perto do cilindro
-        for (const p of st.pecas) if (Math.abs(p.x - ST_X) < 16) p.x += (ST_X - p.x) * Math.min(1, s * 8);
+        // (só peças ainda não gravadas: a peça pronta que acabou de sair de S3 não volta)
+        for (const p of st.pecas) if (p.g < 1 && Math.abs(p.x - ST_X) < 16) p.x += (ST_X - p.x) * Math.min(1, s * 8);
       }
       // A gravação do "I" aparece aos poucos enquanto o cilindro pressiona (3 s)
       for (const p of st.pecas) if (Math.abs(p.x - ST_X) < 16 && st.pos > 0.95) p.g = Math.min(1, p.g + s / 3);
@@ -125,6 +126,7 @@ CLP.caso({
     { nome: "Depois do recuo, a esteira volta a andar", dica: "Quando o cilindro termina de recuar (S1), a esteira deveria ligar de novo.", fn: t => { t.pulso("START"); t.espera(4000); let k = 0; while (!t.io.bit("S2") && k++ < 600) t.espera(20); t.espera(5500); return t.q("K1"); } },
     { nome: "Conta as peças processadas", dica: "Cada peça que sai de S3 deveria somar 1 em CONT_PECA (MW10).", fn: t => { t.pulso("START"); t.espera(20000); const n = t.n("CONT_PECA"); return n >= 2 && n <= 4; } },
     { nome: "Depois de 10 peças o sistema desliga", dica: "Ao chegar em 10 peças, a esteira e o cilindro deveriam desligar até um novo START.", fn: t => { t.pulso("START"); t.espera(125000); const a = !t.q("K1") && !t.q("SAX") && t.n("CONT_PECA") >= 10; t.espera(3000); return a && !t.q("K1"); } },
+    { nome: "No fim do lote, a última peça não volta para S3", dica: "Depois da 10ª peça, S3 deveria ficar livre e um novo START deveria processar outra peça normalmente.", fn: t => { t.pulso("START"); t.espera(125000); const livre = !t.io.bit("S3"); t.pulso("START"); t.espera(12000); return livre && t.n("CONT_PECA") >= 1; } },
     { nome: "Novo START começa outro lote", dica: "Depois do fim do lote, START deveria zerar a contagem e ligar a esteira de novo.", fn: t => { t.pulso("START"); t.espera(125000); t.pulso("START"); t.espera(500); return t.q("K1") && t.n("CONT_PECA") <= 1; } },
     { nome: "S0 interrompe a máquina", dica: "S0 (NF) deveria desligar a esteira e o avanço do cilindro.", fn: t => { t.pulso("START"); t.espera(800); const on = t.q("K1"); t.pulso("S0"); t.espera(500); return on && !t.q("K1") && !t.q("SAX"); } },
   ],

@@ -11,7 +11,7 @@ CLP.caso({
     "<b>B1</b> liga o sentido horário e <b>B2</b> o anti-horário. O motor continua girando depois que o botão é solto.",
     "As duas diagonais nunca podem ligar juntas: isso põe a fonte em curto.",
     "Com o motor girando, o botão do outro sentido não tem efeito.",
-    "<b>B0</b> (NF) corta a alimentação. Depois disso, o CLP precisa esperar <b>10 segundos</b> antes de aceitar uma nova partida, em qualquer sentido.",
+    "<b>B0</b> (NF) corta a alimentação. Depois disso, o CLP precisa esperar <b>5 segundos</b> antes de aceitar uma nova partida, em qualquer sentido.",
     "<b>B3</b> é a emergência com trava: acionada (1), desliga tudo e impede a partida.",
   ],
   simbolos: [
@@ -94,19 +94,19 @@ CLP.caso({
         }
         lbl.textContent = st.fuse ? "CURTO NA PONTE: fusível queimado" : !mv ? "Motor parado" : cw ? "Sentido horário (S1 e S4)" : "Sentido anti-horário (S2 e S3)";
         lbl.style.fill = st.fuse ? "var(--bad)" : "var(--ink)";
-        const on = io.bit("PULSOSEG"), rest = Math.max(0, 10 - st.tSeg);
+        const on = io.bit("PULSOSEG"), rest = Math.max(0, 5 - st.tSeg);
         segG.style.display = on ? "" : "none";
         segT.textContent = `Tempo de segurança: ${rest.toFixed(1).replace(".", ",")} s`;
-        segBar.setAttribute("width", 168 * rest / 10);
+        segBar.setAttribute("width", 168 * rest / 5);
       };
     },
     mensagem(st, io) {
       if (st.fuse) return { cls: "bad", t: "Curto-circuito na ponte", b: "As duas diagonais conduziram juntas. Corrija o intertravamento e troque o fusível.", botao: "Trocar fusível" };
       if (io.bit("B3")) return { cls: "warn", t: "Emergência acionada", b: "Nada pode ligar com a emergência acionada." };
-      if (io.bit("PULSOSEG") && !io.bit("S1_S4") && !io.bit("S2_S3")) return { cls: "warn", t: `Tempo de segurança: ${Math.max(0, 10 - st.tSeg).toFixed(1).replace(".", ",")} s`, b: "O motor precisa parar antes de uma nova partida. B1 e B2 ficam bloqueados até o tempo acabar." };
+      if (io.bit("PULSOSEG") && !io.bit("S1_S4") && !io.bit("S2_S3")) return { cls: "warn", t: `Tempo de segurança: ${Math.max(0, 5 - st.tSeg).toFixed(1).replace(".", ",")} s`, b: "O motor precisa parar antes de uma nova partida. B1 e B2 ficam bloqueados até o tempo acabar." };
       if (io.bit("S1_S4")) return { cls: "good", t: "Sentido horário", b: "S1 e S4 conduzem: a corrente passa pelo motor da esquerda para a direita." };
       if (io.bit("S2_S3")) return { cls: "info", t: "Sentido anti-horário", b: "S2 e S3 conduzem: a corrente atravessa o motor no sentido oposto." };
-      return { cls: "", t: "Motor parado", b: "Use B1 ou B2. Depois de desligar em B0, espere 10 s para uma nova partida." };
+      return { cls: "", t: "Motor parado", b: "Use B1 ou B2. Depois de desligar em B0, espere 5 s para uma nova partida." };
     },
     botao(st, io) { if (!both(io)) st.fuse = false; },
   },
@@ -116,7 +116,7 @@ CLP.caso({
     { nome: "B2 liga o sentido anti-horário e mantém", dica: "B2 deveria ligar S2_S3 e mantê-la ligada.", fn: t => { t.pulso("B2"); t.espera(300); return t.q("S2_S3") && !t.q("S1_S4"); } },
     { nome: "Girando, o botão do outro sentido não tem efeito", dica: "Com o motor num sentido, o botão do outro sentido não pode ligar a outra diagonal nem desligar a atual.", fn: t => { t.pulso("B1"); t.pulso("B2"); const a = t.q("S1_S4") && !t.q("S2_S3"); t.pulso("B0"); t.espera(11000); t.pulso("B2"); t.pulso("B1"); return a && t.q("S2_S3") && !t.q("S1_S4"); } },
     { nome: "B0 desliga o motor", dica: "B0 deveria desligar a saída ligada, e ela não pode voltar sozinha.", fn: t => { t.pulso("B1"); const on = t.q("S1_S4"); t.pulso("B0"); t.espera(500); return on && !t.q("S1_S4"); } },
-    { nome: "Espera de 10 s depois de desligar", dica: "Depois de B0, uma nova partida só pode acontecer passados 10 s. Antes disso, B1 e B2 não podem ligar nada.", fn: t => { t.pulso("B1"); t.pulso("B0"); t.espera(3000); t.pulso("B2"); const blk = !t.q("S2_S3"); t.espera(8000); t.pulso("B2"); return blk && t.q("S2_S3"); } },
+    { nome: "Espera de 5 s depois de desligar", dica: "Depois de B0, uma nova partida só pode acontecer passados 5 s. Antes disso, B1 e B2 não podem ligar nada.", fn: t => { t.pulso("B1"); t.pulso("B0"); t.espera(2000); t.pulso("B2"); const blk = !t.q("S2_S3"); t.espera(4000); t.pulso("B2"); return blk && t.q("S2_S3"); } },
     { nome: "Emergência desliga e impede a partida", dica: "Com B3 acionado, tudo desliga e nenhum sentido pode ligar.", fn: t => { t.pulso("B1"); const on = t.q("S1_S4"); t.chave("B3", true); t.espera(300); const off = !t.q("S1_S4"); t.pulso("B2"); return on && off && !t.q("S2_S3"); } },
   ],
 });

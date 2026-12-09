@@ -48,7 +48,9 @@ CLP.caso({
       const s = dt / 1000;
       if (io.modo === "plc") {
         const i = io.bit("SENSOR_IN"), o = io.bit("SENSOR_OUT");
-        if (i && !st.pi) st.anim = { tipo: "in", t: 0, cor: CORES[Math.floor(Math.random() * CORES.length)] }; if (o && !st.po) st.anim = { tipo: "out", t: 0, cor: st.cores[st.carros - 1] };
+        // Cada pulso de sensor é um carro: se o anterior ainda está passando, ele termina na hora e o novo começa
+        if (i && !st.pi) { if (st.anim) fim(st); st.anim = { tipo: "in", t: 0, cor: CORES[Math.floor(Math.random() * CORES.length)] }; }
+        if (o && !st.po) { if (st.anim) fim(st); st.anim = { tipo: "out", t: 0, cor: st.cores[st.carros - 1] }; }
         st.pi = i; st.po = o;
         if (st.anim) { st.anim.t += s; if (st.anim.t > 1.2) fim(st); }
         return;

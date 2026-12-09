@@ -697,13 +697,45 @@ function buildWiring() {
 
 /* ---------- LEDs ---------- */
 const leds = {};
+// Memórias do cenário (bits M, palavras MW e duplas MD) mostradas na barra de LEDs
+const memSyms = () => CASO.simbolos.filter(s => /^M[BWD]?\s*\d/i.test(normAddr(s[1])));
+let memBits = [], memNums = [];
 function buildLeds() {
   const IN = [...Array(10)].map((_, i) => `I${124 + (i >> 3)}.${i & 7}`), OUT = [...Array(6)].map((_, i) => `Q124.${i}`);
   const mk = (box, a, cls) => { const d = document.createElement("div"); d.className = "led " + cls; d.innerHTML = `<i></i><span>${a.slice(1)}</span>`; d.title = symName(a) || a; box.appendChild(d); leds[a] = d; };
   IN.forEach(a => mk($("ledsIn"), a, "in")); OUT.forEach(a => mk($("ledsOut"), a, "out"));
+  // Bloco de memórias, logo depois das saídas
+  const ms = memSyms();
+  memBits = ms.filter(x => /^M\s*\d+\.\d$/i.test(normAddr(x[1]).replace(/\s/g, "")));
+  memNums = ms.filter(x => !memBits.includes(x));
+  if (ms.length) {
+    const box = document.createElement("div"); box.className = "memblk";
+    box.innerHTML = `<h4>MEMÓRIAS</h4><div class="leds memleds"></div><div class="memnum"></div>`;
+    const anav = $("anav"); anav.parentNode.insertBefore(box, anav);
+    const ml = box.querySelector(".memleds");
+    memBits.forEach(x => { const d = document.createElement("div"); d.className = "led mem"; d.innerHTML = `<i></i><span>${esc(x[0])}</span><span class="ma">${esc(normAddr(x[1]).replace(/\s/g, ""))}</span>`; d.title = x[3] || x[0]; ml.appendChild(d); x.el = d; });
+    const mn = box.querySelector(".memnum");
+    memNums.forEach(x => { const d = document.createElement("span"); d.title = x[3] || x[0]; mn.appendChild(d); x.el = d; });
+  }
+  // Sinalização das saídas no painel: uma luz por saída
+  if (CASO.saidas && CASO.saidas.length && !$("sinal")) {
+    const sg = document.createElement("div"); sg.id = "sinal"; sg.className = "sinal";
+    sg.innerHTML = `<h3>Sinalização das saídas</h3><div class="sinal-row">` + CASO.saidas.map(o => {
+      const sym = CASO.simbolos.find(x => x[0] === o.s); const a = sym ? normAddr(sym[1]).replace(/\s/g, "") : "";
+      return `<div class="plamp" data-ql="${esc(o.s)}"><i></i><b>${esc(o.rot || o.s)}</b><small>${esc(a)}</small></div>`;
+    }).join("") + `</div>`;
+    const pn = $("panel"); pn.parentNode.insertBefore(sg, pn.nextSibling);
+  }
 }
 function renderLeds() {
   for (const a in leds) leds[a].classList.toggle("on", getBit(STATE.mem, parseOp(a)));
+  memBits.forEach(x => x.el && x.el.classList.toggle("on", getBit(STATE.mem, parseOp(x[1]))));
+  memNums.forEach(x => {
+    if (!x.el) return;
+    const real = /REAL/i.test(x[2]), v = getNum(STATE.mem, parseOp(x[1]), real);
+    x.el.textContent = `${x[0]} (${normAddr(x[1]).replace(/\s/g, "")}) = ${real ? (+v).toFixed(2) : v}`;
+  });
+  document.querySelectorAll("[data-ql]").forEach(l => l.classList.toggle("on", !!getBit(STATE.mem, parseOp(l.dataset.ql))));
   const an = CASO.simbolos.filter(s => /^(PIW|PQW|PEW|PAW)/i.test(normAddr(s[1])));
   $("anav").textContent = an.map(s => `${normAddr(s[1])} = ${getNum(STATE.mem, parseOp(s[1]), false)}`).join("   ");
 }
@@ -1060,7 +1092,10 @@ function setMode(run) {
 
 /* ---------- Modo CLP real (Planta Virtual S7) ---------- */
 function plcPoll() {
-  const extra = (CASO.leituras || []).map(s => normAddr(CASO.simbolos.find(x => x[0] === s)?.[1] || s)).join(",");
+  // Lê da CPU as memórias pedidas pelo cenário e todas as memórias da tabela de símbolos
+  const lista = new Set((CASO.leituras || []).map(s => normAddr(CASO.simbolos.find(x => x[0] === s)?.[1] || s)));
+  memSyms().forEach(x => lista.add(normAddr(x[1])));
+  const extra = [...lista].join(",");
   fetch("/io?m=" + encodeURIComponent(extra), { cache: "no-store" }).then(r => r.json()).then(d => {
     STATE.plc = d;
     const m = STATE.mem;

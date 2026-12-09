@@ -42,7 +42,9 @@ CLP.caso({
       const target = st.mode === "Y" ? 0.86 : st.mode === "D" ? 1 : 0, tau = st.mode === "Y" ? 1.4 : st.mode === "D" ? 0.6 : 1.8;
       st.speed += (target - st.speed) * Math.min(1, s / tau); if (!target && st.speed < .003) st.speed = 0;
       st.ang = (st.ang + st.speed * 420 * s) % 360;
-      const icur = st.mode === "Y" ? 8 + 34 * (1 - st.speed / 0.86) : st.mode === "D" ? 12 + 110 * Math.pow(1 - st.speed, 1.5) : 0;
+      // Motor de 10 cv, 220 V (WEG): In = 25,6 A em triângulo; partida direta ≈ 7,5 × In ≈ 192 A; em estrela ≈ 1/3 disso
+      const IN = 25.6, IP = 192;
+      const icur = st.mode === "Y" ? 15 + (IP / 3 - 15) * Math.pow(Math.max(0, 1 - st.speed / 0.86), 1.2) : st.mode === "D" ? IN + (IP - IN) * Math.pow(1 - st.speed, 1.5) : 0;
       st.cur += (icur - st.cur) * Math.min(1, s / 0.15);
       st.tStar = st.mode === "Y" ? st.tStar + s : 0;
     },
@@ -66,10 +68,12 @@ CLP.caso({
       const lig = S(P, "text", { x: cx, y: 238, "text-anchor": "middle", class: "pl" });
       const lig2 = S(P, "text", { x: cx, y: 260, "text-anchor": "middle", class: "pm" });
       // Medidor de corrente
-      S(P, "text", { x: 6, y: 300, class: "pl" }, "Corrente de linha");
+      S(P, "text", { x: 6, y: 300, class: "pl" }, "Corrente de linha · motor 10 cv, 220 V");
       S(P, "rect", { x: 6, y: 310, width: 400, height: 18, rx: 4, style: "fill:var(--idle-bg);stroke:var(--line)" });
       const bar = S(P, "rect", { x: 6, y: 310, height: 18, rx: 4 });
-      [0, 25, 50, 75, 100, 125].forEach(v => { const x = 6 + v / 125 * 400; S(P, "line", { x1: x, y1: 330, x2: x, y2: 336, style: "stroke:var(--muted)" }); S(P, "text", { x, y: 350, "text-anchor": "middle", class: "pm", style: "font-size:11px" }, v + " A"); });
+      // Marca da corrente nominal (In = 25,6 A em triângulo)
+      { const x = 6 + 25.6 / 200 * 400; S(P, "line", { x1: x, y1: 306, x2: x, y2: 332, "stroke-dasharray": "3 2", style: "stroke:var(--ink)" }); S(P, "text", { x: x + 3, y: 343, class: "pm", style: "font-size:10px" }, "In"); }
+      [0, 50, 100, 150, 200].forEach(v => { const x = 6 + v / 200 * 400; S(P, "line", { x1: x, y1: 330, x2: x, y2: 336, style: "stroke:var(--muted)" }); S(P, "text", { x, y: 350, "text-anchor": "middle", class: "pm", style: "font-size:11px" }, v + " A"); });
       const curT = S(P, "text", { x: 406, y: 300, "text-anchor": "end", class: "pt" });
       const tT = S(P, "text", { x: 6, y: 385, class: "pm" });
       const mot = D.motor(P, 540, 140, 72);
@@ -83,8 +87,8 @@ CLP.caso({
         lig.textContent = st.tripped ? "CURTO-CIRCUITO: Q1 desarmou" : st.mode === "Y" ? "Ligação estrela (Y)" : st.mode === "D" ? "Ligação triângulo (Δ)" : "Enrolamentos sem tensão";
         lig.style.fill = st.tripped ? "var(--bad)" : "var(--ink)";
         lig2.textContent = st.mode === "Y" ? "220 V por enrolamento (reduzida)" : st.mode === "D" ? "380 V por enrolamento (plena)" : "";
-        const w = Math.min(1, st.cur / 125) * 400; bar.setAttribute("width", w); bar.style.fill = st.cur > 80 ? "var(--bad)" : st.cur > 40 ? "var(--coil)" : "var(--ok)";
-        curT.textContent = `${st.cur.toFixed(0)} A`;
+        const w = Math.min(1, st.cur / 200) * 400; bar.setAttribute("width", w); bar.style.fill = st.cur > 100 ? "var(--bad)" : st.cur > 31 ? "var(--coil)" : "var(--ok)";
+        curT.textContent = `${st.cur.toFixed(1).replace(".", ",")} A`;
         tT.textContent = st.mode === "Y" ? `Em estrela há ${st.tStar.toFixed(1)} s` : "";
         mot.set(st.ang); rpm.textContent = `${Math.round(st.speed * 1750)} rpm`;
         fT.textContent = !io.bit("F1") ? "Relé térmico F1 DESARMADO" : "Relé térmico F1 normal"; fT.style.fill = !io.bit("F1") ? "var(--bad)" : "var(--muted)";
@@ -94,7 +98,7 @@ CLP.caso({
       if (st.tripped) return { cls: "bad", t: "Curto-circuito", b: "K2 e K3 ligaram juntos e o disjuntor desarmou. Revise o intertravamento e rearme.", botao: "Rearmar Q1" };
       if (io.bit("S2")) return { cls: "warn", t: "Emergência acionada", b: "Com S2 acionado, nada pode ligar. Libere a emergência e dê nova partida." };
       if (!io.bit("F1")) return { cls: "warn", t: "Relé térmico desarmado", b: "O motor precisa parar com F1 desarmado." };
-      if (st.mode === "Y") return { cls: "info", t: "Partida em estrela", b: "Tensão reduzida nos enrolamentos: a corrente de partida cai para cerca de 1/3 da partida direta." };
+      if (st.mode === "Y") return { cls: "info", t: "Partida em estrela", b: "Tensão reduzida nos enrolamentos: a corrente de partida cai para cerca de 1/3 da partida direta (≈ 64 A em vez de ≈ 192 A, motor de 10 cv)." };
       if (st.mode === "D") return { cls: "good", t: "Regime em triângulo", b: "Depois do tempo de partida, o motor trabalha com tensão plena." };
       if (io.bit("K1")) return { cls: "warn", t: "K1 ligado sem estrela nem triângulo", b: "Os enrolamentos ficam abertos: o motor não recebe corrente." };
       return { cls: "", t: "Motor desligado", b: "Pressione S1 para dar a partida." };
