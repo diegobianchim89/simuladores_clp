@@ -34,7 +34,7 @@ CLP.caso({
   nota: "Na simulação, a água sobe e desce sozinha e liga os sensores. Na bancada, os sensores são chaves da maleta: ligue de baixo para cima (SD, SC, SB, SA) para simular o tanque enchendo.",
   planta: {
     vb: [600, 340],
-    estado: () => ({ lvl: 50, semAgua: false, f: 0, ang1: 0, ang2: 0 }),
+    estado: () => ({ lvl: 50, semAgua: false, pausa: false, f: 0, ang1: 0, ang2: 0 }),
     passo(st, io, dt) {
       const s = dt / 1000;
       st.f += s;
@@ -47,10 +47,19 @@ CLP.caso({
       }
       const ent = io.bit("P") && !st.semAgua ? ENTRA : 0;
       const sai = (io.bit("M1") ? BOMBA : 0) + (io.bit("M2") ? BOMBA : 0);
-      st.lvl = Math.max(0, Math.min(100, st.lvl + (ent - (st.lvl > 0 ? sai : 0)) * s));
+      // Com o nível travado, a água fica parada para conferir as saídas em cada faixa
+      if (!st.pausa) st.lvl = Math.max(0, Math.min(100, st.lvl + (ent - (st.lvl > 0 ? sai : 0)) * s));
       for (const k in NIV) io.set(k, st.lvl >= NIV[k]);
     },
-    acoes: [{ rot: "Faltar água na entrada", fn: st => { st.semAgua = !st.semAgua; } }],
+    acoes: [
+      { rot: "Nível acima de a", fn: st => { st.lvl = 93; } },
+      { rot: "Entre a e b", fn: st => { st.lvl = 72; } },
+      { rot: "Entre b e c", fn: st => { st.lvl = 47; } },
+      { rot: "Entre c e d", fn: st => { st.lvl = 25; } },
+      { rot: "Abaixo de d", fn: st => { st.lvl = 6; } },
+      { rot: "Travar / soltar o nível", fn: st => { st.pausa = !st.pausa; } },
+      { rot: "Faltar água na entrada", fn: st => { st.semAgua = !st.semAgua; } },
+    ],
     desenha(P) {
       const TX = 200, TY = 50, TW = 200, TH = 250;
       const yN = n => TY + TH - n / 100 * TH;
@@ -84,7 +93,7 @@ CLP.caso({
         const pOn = io.bit("P");
         valv.style.fill = pOn ? "var(--ok)" : "var(--card)";
         fin.style.opacity = pOn && !st.semAgua ? 1 : 0; fin.setAttribute("stroke-dashoffset", -st.f * 40);
-        semA.textContent = st.semAgua ? "Sem água na entrada" : "";
+        semA.textContent = [st.semAgua ? "Sem água na entrada" : "", st.pausa ? "Nível travado" : ""].filter(Boolean).join(" · ");
         for (const k in tags) tags[k].style.fill = io.bit(k) ? "#ffd54a" : "var(--led-off)";
         fout.style.opacity = io.bit("M1") ? 1 : 0; fout2.style.opacity = io.bit("M2") ? 1 : 0;
         fout.setAttribute("stroke-dashoffset", -st.f * 40); fout2.setAttribute("stroke-dashoffset", -st.f * 40);
@@ -94,6 +103,7 @@ CLP.caso({
       };
     },
     mensagem(st, io) {
+      if (st.pausa) return { cls: "info", t: "Nível travado", b: "A água não sobe nem desce. Confira as saídas nesta faixa e use os botões para mudar de faixa." };
       if (io.bit("AL")) return { cls: "bad", t: "Alarme de nível baixo", b: io.bit("SD") ? "O nível está abaixo de c." : "O nível está abaixo de d: nenhuma bomba pode funcionar." };
       if (st.semAgua) return { cls: "warn", t: "Sem água na entrada", b: "A válvula P não consegue encher o tanque. Veja o nível baixar até c e d." };
       if (io.bit("P")) return { cls: "info", t: "Enchendo", b: "A válvula P fica aberta até o nível chegar em a." };
