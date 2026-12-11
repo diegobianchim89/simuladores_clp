@@ -16,13 +16,13 @@
 <script>
 /* Na Planta Virtual S7, /modo diz se a máquina roda em demonstração ou lendo a CPU real */
 (function () {
-  function go(m) {
-    if (m !== "sim") return CLP.iniciar("plc");
+  function go(m, sens) {
+    if (m !== "sim") return CLP.iniciar(sens === "pv" ? "plcv" : "plc");
     var s = document.createElement("script"); s.src = "solucao.js";
     s.onload = function () { CLP.iniciar("sim"); }; s.onerror = function () { CLP.iniciar("plc"); };
     document.body.appendChild(s);
   }
-  fetch("/modo", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) { go(d.modo); }, function () { go("plc"); });
+  fetch("/modo", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) { go(d.modo, d.sensores); }, function () { go("plc"); });
 })();
 </script>
 </body>

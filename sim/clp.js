@@ -374,9 +374,16 @@ function controlInputs(ctl, mem) {
     }
   }
 }
+// CLP real: "plc" = sensores da maleta; "plcv" = sensores escritos pela Planta Virtual (M100.x/M101.x)
+const PLC = () => MODO === "plc" || MODO === "plcv";
+// Sensores do cenário com o endereço virtual (I124.x → M100.x, I125.x → M101.x)
+const sensoresV = () => CASO.controles.filter(c => c.tipo === "sensor").map(c => {
+  const a = normAddr(CASO.simbolos.find(x => x[0] === c.s)?.[1] || c.end || ""), m = a.match(/^I(\d+)\.(\d)$/);
+  return m ? { s: c.s, byte: +m[1], bit: +m[2], vbyte: 100 + (+m[1] - 124) } : null;
+}).filter(Boolean);
 function makeIO(mem, ctlState) {
   return {
-    modo: MODO,
+    modo: MODO === "plcv" ? "sim" : MODO,  // com sensores virtuais a máquina anda sozinha, como na demonstração
     bit: s => { const o = parseOp(s); return isBitOp(o) ? getBit(mem, o) : false; },
     set: (s, v) => { if (MODO === "plc") return; const o = parseOp(s); if (o && o.k === "bit") setBit(mem, o, v); },
     num: (s, real) => { const o = parseOp(s); return o ? getNum(mem, o, real) : 0; },
@@ -459,8 +466,9 @@ function toast(msg) { const t = toastEl(); if (!t) return; t.textContent = msg; 
 
 /* ---------- Esqueleto da página ---------- */
 function pageHTML() {
-  const demo = MODO === "demo", plc = MODO === "plc", sim = MODO === "sim", solo = plc || sim;
+  const demo = MODO === "demo", plc = PLC(), sim = MODO === "sim", solo = plc || sim;
   const sub = demo ? "Programa de referência executando em modo monitor. Acione o painel e acompanhe o Ladder e a máquina."
+    : MODO === "plcv" ? "A máquina responde ao programa carregado na CPU real. Os botões são os da maleta; os sensores vêm da máquina na tela (M100.x, com M102.0 = 1)."
     : plc ? "A máquina responde ao programa carregado na CPU real. Os botões e chaves são os da maleta."
     : sim ? "Demonstração: a máquina funciona sozinha, sem CPU conectada. Acione o painel e veja o que deve acontecer."
     : "Monte o programa em Ladder, coloque a CPU em RUN e teste no painel. Quando achar que está pronto, use “Testar programa”.";
@@ -468,7 +476,7 @@ function pageHTML() {
     ? `<div class="cpu" aria-label="Modo da CPU"><span class="lbl">CPU 312C</span><div class="mode" role="group"><button class="stop" data-mode="stop" aria-pressed="true"><i></i>STOP</button><button class="run" data-mode="run" aria-pressed="false"><i></i>RUN</button></div></div>`
     : demo ? `<div class="cpu"><span class="lbl">CPU 312C</span><span class="stat on"><i></i>RUN</span></div>`
     : sim ? `<div class="cpu"><span class="lbl">Demonstração</span><span class="stat on"><i></i>Simulação</span></div>`
-    : `<div class="cpu"><span class="lbl">CPU 312C · MPI</span><span class="stat" id="plcStat"><i></i><span id="plcTxt">Aguardando a Planta Virtual S7</span></span></div>`;
+    : `<div class="cpu"><span class="lbl">${MODO === "plcv" ? "CPU 312C · sensores virtuais" : "CPU 312C · MPI"}</span><span class="stat" id="plcStat"><i></i><span id="plcTxt">Aguardando a Planta Virtual S7</span></span></div>`;
   const sym = CASO.simbolos.map(s => `<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2] || "BOOL")}</td><td>${esc(s[3] || "")}</td></tr>`).join("");
   const enun = `<div class="card prob"><h2>O problema</h2><p class="hint">${esc(CASO.resumo || "")}</p><ul>${CASO.enunciado.map(x => `<li>${x}</li>`).join("")}</ul>
     ${CASO.nota ? `<p class="note">${CASO.nota}</p>` : ""}
@@ -552,7 +560,7 @@ function buildPanel() {
     }
     if (c.tipo === "sensor" && !small) return `<div class="ctl"><div class="sensor" data-sens="${esc(c.s)}"></div><b>${esc(c.rot || c.s)}</b><small>${esc(c.end || "")}</small><span class="chip" data-chip="${esc(c.s)}">0</span></div>`;
     if (c.tipo === "analogico") {
-      return `<div class="ana"><b>${esc(c.rot)}</b><input type="range" data-ana="${esc(c.s)}" min="${c.min}" max="${c.max}" step="${c.passo || 1}" value="${c.ini}" aria-label="${esc(c.rot)}"${MODO === "plc" ? " disabled" : ""}><output data-anaout="${esc(c.s)}">${c.ini} ${esc(c.un || "")}</output>${small ? "" : `<small>${esc(c.end || "")} · ${esc(c.sinal || "")} → 0 a 27648</small>`}</div>`;
+      return `<div class="ana"><b>${esc(c.rot)}</b><input type="range" data-ana="${esc(c.s)}" min="${c.min}" max="${c.max}" step="${c.passo || 1}" value="${c.ini}" aria-label="${esc(c.rot)}"${PLC() ? " disabled" : ""}><output data-anaout="${esc(c.s)}">${c.ini} ${esc(c.un || "")}</output>${small ? "" : `<small>${esc(c.end || "")} · ${esc(c.sinal || "")} → 0 a 27648</small>`}</div>`;
     }
     return "";
   };
@@ -563,11 +571,11 @@ function buildPanel() {
   $("mbar").innerHTML = barItems + (MODO === "desafio" ? `<div class="mode" role="group"><button class="stop" data-mode="stop" aria-pressed="true"><i></i>STOP</button><button class="run" data-mode="run" aria-pressed="false"><i></i>RUN</button></div>` : "");
   if (barItems || MODO === "desafio") document.body.classList.add("has-bar");
   const keys = CASO.controles.filter(c => c.tecla).map(c => `${c.tecla.toUpperCase()} = ${c.rot || c.s}`);
-  $("kb").textContent = MODO === "plc" ? "Os controles mostram o estado lido da CPU." : keys.length ? "Teclado: " + keys.join(", ") + "." : "";
+  $("kb").textContent = MODO === "plcv" ? "Botões e chaves de comando: maleta. Sensores: máquina na tela (virtuais)." : MODO === "plc" ? "Os controles mostram o estado lido da CPU." : keys.length ? "Teclado: " + keys.join(", ") + "." : "";
   // Botões momentâneos
   document.querySelectorAll("[data-btn]").forEach(b => {
     const s = b.dataset.btn;
-    if (MODO === "plc") { b.disabled = true; return; }
+    if (PLC()) { b.disabled = true; return; }
     const set = v => { STATE.ctl[s] = v; document.querySelectorAll(`[data-btn="${CSS.escape(s)}"]`).forEach(x => x.classList.toggle("down", v)); };
     b.addEventListener("pointerdown", e => { e.preventDefault(); set(true); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => set(false)));
@@ -577,7 +585,7 @@ function buildPanel() {
     b.addEventListener("blur", () => set(false));
   });
   document.querySelectorAll("[data-sw]").forEach(b => {
-    if (MODO === "plc") { b.disabled = true; return; }
+    if (PLC()) { b.disabled = true; return; }
     b.addEventListener("click", () => { const s = b.dataset.sw; STATE.ctl[s] = !STATE.ctl[s]; });
   });
   document.querySelectorAll("[data-ana]").forEach(r => {
@@ -585,7 +593,7 @@ function buildPanel() {
   });
   const keyMap = {};
   for (const c of CASO.controles) if (c.tecla) keyMap[c.tecla.toLowerCase()] = c;
-  if (MODO !== "plc") {
+  if (!PLC()) {
     addEventListener("keydown", e => {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.repeat || e.ctrlKey || e.metaKey) return;
       const c = keyMap[e.key.toLowerCase()]; if (!c) return;
@@ -606,21 +614,21 @@ function renderPanel(io) {
   for (const c of CASO.controles) {
     const o = parseOp(c.s);
     if (c.tipo === "analogico") {
-      const v = MODO === "plc" ? io.analog(c.s) : (STATE.ctl[c.s] != null ? STATE.ctl[c.s] : c.ini);
+      const v = PLC() ? io.analog(c.s) : (STATE.ctl[c.s] != null ? STATE.ctl[c.s] : c.ini);
       document.querySelectorAll(`[data-anaout="${CSS.escape(c.s)}"]`).forEach(x => x.textContent = `${(+v).toFixed(c.dec || 0)} ${c.un || ""}`);
-      if (MODO === "plc") document.querySelectorAll(`[data-ana="${CSS.escape(c.s)}"]`).forEach(x => x.value = v);
+      if (PLC()) document.querySelectorAll(`[data-ana="${CSS.escape(c.s)}"]`).forEach(x => x.value = v);
       continue;
     }
     const v = o && o.k === "bit" ? getBit(STATE.mem, o) : false;
     document.querySelectorAll(`[data-chip="${CSS.escape(c.s)}"]`).forEach(x => { x.textContent = +v; x.classList.toggle("on", v); });
     if (c.tipo === "sensor") document.querySelectorAll(`[data-sens="${CSS.escape(c.s)}"]`).forEach(x => x.classList.toggle("on", v));
     if (c.tipo === "chave") {
-      const act = MODO === "plc" ? (c.nf ? !v : v) : !!STATE.ctl[c.s];
+      const act = PLC() ? (c.nf ? !v : v) : !!STATE.ctl[c.s];
       document.querySelectorAll(`[data-sw="${CSS.escape(c.s)}"]`).forEach(x => { x.classList.toggle("on", act); x.setAttribute("aria-pressed", act); });
       document.querySelectorAll(`[data-swl="${CSS.escape(c.s)}:0"]`).forEach(x => x.classList.toggle("on", !act));
       document.querySelectorAll(`[data-swl="${CSS.escape(c.s)}:1"]`).forEach(x => x.classList.toggle("on", act));
     }
-    if (c.tipo === "botao" && MODO === "plc") {
+    if (c.tipo === "botao" && PLC()) {
       const pressed = c.nf ? !v : v;
       document.querySelectorAll(`[data-btn="${CSS.escape(c.s)}"]`).forEach(x => x.classList.toggle("down", pressed));
     }
@@ -1065,9 +1073,9 @@ let lastMsg = "";
 function renderBanner(io) {
   let msg = null;
   if (MODO === "desafio" && !STATE.running) msg = { cls: "", t: "CPU em STOP", b: "As saídas ficam desligadas. Monte o programa e passe para RUN para testar." };
-  if (MODO === "plc" && !(STATE.plc && STATE.plc.ok)) msg = { cls: "warn", t: "Sem dados da CPU", b: "Abra esta página pela Planta Virtual S7 e conecte ao CLP pelo adaptador MPI." };
+  if (PLC() && !(STATE.plc && STATE.plc.ok)) msg = { cls: "warn", t: "Sem dados da CPU", b: "Abra esta página pela Planta Virtual S7 e conecte ao CLP pelo adaptador MPI." };
   if (!msg && CASO.planta && CASO.planta.mensagem) msg = CASO.planta.mensagem(STATE.planta, io);
-  if (!msg) msg = { cls: "", t: MODO === "plc" ? "CLP conectado" : "CPU em RUN", b: "Acione o painel e acompanhe a máquina." };
+  if (!msg) msg = { cls: "", t: PLC() ? "CLP conectado" : "CPU em RUN", b: "Acione o painel e acompanhe a máquina." };
   const key = JSON.stringify(msg);
   if (key === lastMsg) return;
   lastMsg = key;
@@ -1097,10 +1105,21 @@ function plcPoll() {
   const lista = new Set((CASO.leituras || []).map(s => normAddr(CASO.simbolos.find(x => x[0] === s)?.[1] || s)));
   memSyms().forEach(x => lista.add(normAddr(x[1])));
   const extra = [...lista].join(",");
-  fetch("/io?m=" + encodeURIComponent(extra), { cache: "no-store" }).then(r => r.json()).then(d => {
+  // Sensores virtuais: a máquina da tela manda o estado de cada sensor para MB100/MB101
+  let w = "";
+  const sv = MODO === "plcv" ? sensoresV() : [];
+  if (sv.length) {
+    const bytes = { 100: 0, 101: 0 };
+    sv.forEach(x => { if (getBit(STATE.mem, parseOp(`I${x.byte}.${x.bit}`))) bytes[x.vbyte] |= 1 << x.bit; });
+    w = "&w=" + encodeURIComponent(`100:${bytes[100]},101:${bytes[101]}`);
+  }
+  fetch("/io?m=" + encodeURIComponent(extra) + w, { cache: "no-store" }).then(r => r.json()).then(d => {
     STATE.plc = d;
     const m = STATE.mem;
+    // Os bits dos sensores virtuais ficam com o valor da máquina da tela, e não o da entrada física
+    const keep = sv.map(x => [x.byte, x.bit, (m.u8.I[x.byte] >> x.bit) & 1]);
     if (d.I) d.I.forEach((v, i) => m.u8.I[124 + i] = v);
+    keep.forEach(([b, bit, v]) => { m.u8.I[b] = v ? m.u8.I[b] | (1 << bit) : m.u8.I[b] & ~(1 << bit); });
     if (d.Q) d.Q.forEach((v, i) => m.u8.Q[124 + i] = v);
     if (d.PIW) for (const a in d.PIW) m.dv.PI.setInt16(+a, d.PIW[a]);
     if (d.M) for (const a in d.M) d.M[a].forEach((v, i) => m.u8.M[+a + i] = v);
@@ -1113,9 +1132,11 @@ function plcPoll() {
 function initSyms() { SYMS = {}; for (const [n, a] of CASO.simbolos) SYMS[n.toUpperCase()] = normAddr(a); }
 CLP._prep = () => { initSyms(); return { caso: CASO, sol: SOL }; };
 CLP.iniciar = function (modo) {
+  // Sensores virtuais só fazem sentido nos cenários que têm sensores
+  if (modo === "plcv" && !CASO.controles.some(c => c.tipo === "sensor")) modo = "plc";
   MODO = modo;
   initSyms();
-  document.title = CASO.titulo + (modo === "demo" ? " · demonstração" : modo === "plc" || modo === "sim" ? " · Planta Virtual" : "");
+  document.title = CASO.titulo + (modo === "demo" ? " · demonstração" : modo === "plc" || modo === "plcv" || modo === "sim" ? " · Planta Virtual" : "");
   document.body.innerHTML = pageHTML();
   if (modo === "demo" || modo === "sim") { prog = JSON.parse(JSON.stringify(SOL)); STATE.running = true; }
   else if (modo === "desafio") prog = load();
@@ -1136,7 +1157,7 @@ CLP.iniciar = function (modo) {
     plantUpdate = CASO.planta.desenha(ps, CLP.D);
   }
   if (modo === "sim") { /* sem editor: o programa de referência roda escondido */ }
-  else if (modo !== "plc") {
+  else if (!PLC()) {
     buildPalette(); renderEditor();
     if (modo === "demo") $("editor").classList.add("is-run");
     document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode === "run")));
@@ -1164,7 +1185,7 @@ CLP.iniciar = function (modo) {
   const frame = now => {
     const dt = Math.min(100, now - last); last = now;
     const io = makeIO(STATE.mem, STATE.ctl);
-    if (modo !== "plc") {
+    if (!PLC()) {
       controlInputs(STATE.ctl, STATE.mem);
       if (CASO.planta && CASO.planta.passo) CASO.planta.passo(STATE.planta, io, dt);
       if (STATE.running) execute(prog, STATE.mem, dt, STATE.mon);
